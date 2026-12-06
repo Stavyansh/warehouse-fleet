@@ -1,5 +1,5 @@
 # Ideal wheel odometry: no calibration error (v1 comparison only).
-controller_manager:
+/**/controller_manager:
   ros__parameters:
     update_rate: 100
     use_sim_time: true
@@ -10,7 +10,7 @@ controller_manager:
     diff_drive_controller:
       type: diff_drive_controller/DiffDriveController
 
-diff_drive_controller:
+/**/diff_drive_controller:
   ros__parameters:
     left_wheel_names: ["left_wheel_joint"]
     right_wheel_names: ["right_wheel_joint"]
@@ -20,6 +20,7 @@ diff_drive_controller:
     odom_frame_id: odom
     base_frame_id: base_footprint
     enable_odom_tf: true
+    tf_frame_prefix_enable: false   # one TF tree per robot: plain odom, base_footprint
     position_feedback: true
     open_loop: false
     cmd_vel_timeout: 0.5

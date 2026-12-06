@@ -39,7 +39,8 @@ def generate_launch_description():
     rsp = Node(
         package='robot_state_publisher', executable='robot_state_publisher',
         namespace=ns, output='screen',
-        parameters=[{'robot_description': description, 'use_sim_time': True}])
+        parameters=[{'robot_description': description, 'use_sim_time': True}],
+        remappings=[('/tf', 'tf'), ('/tf_static', 'tf_static')])
 
     spawn = Node(
         package='ros_gz_sim', executable='create', namespace=ns, output='screen',
@@ -53,12 +54,15 @@ def generate_launch_description():
         parameters=[{'config_file': os.path.join(share, 'config', 'bridge.yaml'),
                      'expand_gz_topic_names': True, 'use_sim_time': True}])
 
+    # One spawner for both controllers. Generous switch timeout: while another
+    # robot is being spawned, Gazebo can stall this robot's control loop for
+    # longer than the 5 s default.
     spawners = [
         Node(package='controller_manager', executable='spawner', namespace=ns,
              output='screen',
-             arguments=[c, '--controller-manager', 'controller_manager',
-                        '--controller-manager-timeout', '60'])
-        for c in ('joint_state_broadcaster', 'diff_drive_controller')
+             arguments=['joint_state_broadcaster', 'diff_drive_controller',
+                        '--controller-manager', 'controller_manager',
+                        '--controller-manager-timeout', '60', '--switch-timeout', '30'])
     ]
 
     return LaunchDescription(args + [rsp, spawn, bridge] + spawners)

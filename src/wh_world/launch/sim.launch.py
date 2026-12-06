@@ -39,7 +39,8 @@ def generate_launch_description():
                           'x': LaunchConfiguration('x'),
                           'y': LaunchConfiguration('y'),
                           'yaw': LaunchConfiguration('yaw'),
-                          'controllers': LaunchConfiguration('controllers')}.items())
+                          'controllers': LaunchConfiguration('controllers')}.items(),
+        condition=IfCondition(LaunchConfiguration('spawn_robot')))
 
     return LaunchDescription([
         DeclareLaunchArgument('gui', default_value='true'),
@@ -48,5 +49,6 @@ def generate_launch_description():
         DeclareLaunchArgument('y', default_value='7.5'),
         DeclareLaunchArgument('yaw', default_value='0.0'),
         DeclareLaunchArgument('controllers', default_value='controllers.yaml'),
+        DeclareLaunchArgument('spawn_robot', default_value='true'),
         gz(''), gz('-s --headless-rendering '), clock, robot,
     ])

@@ -7,7 +7,8 @@
   <xacro:arg name="namespace" default=""/>
   <xacro:arg name="controllers" default="$(find wh_robot)/config/controllers.yaml"/>
   <xacro:property name="ns" value="$(arg namespace)"/>
-  <!-- Gazebo topic prefix: "" or "/robot_1" -->
+  <!-- Gazebo topic prefix: "" or "/robot1". Frames are not prefixed: each robot
+       has its own TF tree on <ns>/tf, as nav2_bringup expects. -->
   <xacro:property name="gzp" value="${'/' + ns if ns else ''}"/>
 
   <xacro:property name="wheel_r" value="0.08"/>
@@ -120,7 +121,7 @@
       <visualize>false</visualize>
       <update_rate>10</update_rate>
       <topic>${gzp}/scan</topic>
-      <gz_frame_id>${ns + '/' if ns else ''}lidar_link</gz_frame_id>
+      <gz_frame_id>lidar_link</gz_frame_id>
       <lidar>
         <scan><horizontal>
           <samples>360</samples><resolution>1</resolution>
@@ -146,7 +147,7 @@
       <always_on>true</always_on>
       <update_rate>100</update_rate>
       <topic>${gzp}/imu</topic>
-      <gz_frame_id>${ns + '/' if ns else ''}imu_link</gz_frame_id>
+      <gz_frame_id>imu_link</gz_frame_id>
       <imu>
         <angular_velocity>
           <x><noise type="gaussian"><mean>0</mean><stddev>2e-4</stddev></noise></x>
@@ -187,6 +188,9 @@
         <xacro:if value="${ns != ''}"><namespace>${ns}</namespace></xacro:if>
         <remapping>${gzp}/diff_drive_controller/cmd_vel:=${gzp}/cmd_vel</remapping>
         <remapping>${gzp}/diff_drive_controller/odom:=${gzp}/odom</remapping>
+        <!-- One TF tree per robot (<ns>/tf), so frame names need no prefix. -->
+        <remapping>/tf:=tf</remapping>
+        <remapping>/tf_static:=tf_static</remapping>
       </ros>
     </plugin>
     <!-- True pose from the simulator, for scoring only (never used by the robot). -->
