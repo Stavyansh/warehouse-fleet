@@ -1,0 +1,36 @@
+# warehouse-fleet: plan
+
+Simulated warehouse with 5–6 AMRs on Nav2 + Open-RMF. My work: allocation policy, failure handling, C++ Nav2 costmap layer, benchmark harness, dashboard.
+Full brief: `PROJECT_BRIEF.md`.
+
+## Versions
+
+| # | Build | Done when (measured) | Status |
+|---|---|---|---|
+| v1 | Warehouse world + one robot (lidar, IMU, ros2_control diff drive) | Keyboard drive; odometry vs Gazebo truth error over a fixed loop | in progress |
+| v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | |
+| v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | |
+| v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | |
+| v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | |
+| v6 | Order generator + metrics harness; RMF default = baseline | Orders/h, wait, idle, conflicts, deadlocks for 1–6 robots | |
+| v7 | My allocation policy + battery-aware charging | Policy vs default on frozen scenarios, ≥3 seeds, mean and spread | |
+| v8 | Failure monitor: stuck, lost, flat battery; reassign | Tasks completed under failures, time to detect, time to reassign | |
+| v9 | Custom C++ Nav2 costmap layer + GoogleTest | Loads in Nav2; conflicts/near-misses with vs without | |
+| v10 | People as moving obstacles | Near-miss distance; success with 0, 5, 10 people | |
+| v11 | Dashboard (FastAPI + web page), Foxglove layout | Live fleet view: states, battery, queue, orders/h | |
+| v12 | Docker, GitHub Actions CI, README, explainer, demo | CI green: build, unit tests, short headless scenario | |
+
+## Decisions
+
+- **Fleet adapter: my own Python adapter on RMF EasyFullControl, not free_fleet** (2026-12-06).
+  free_fleet does support Jazzy (`jazzy` branch, README lists Ubuntu 24.04 + Jazzy), but it needs a zenoh router, one `zenoh-bridge-ros2dds` per robot, CycloneDDS and non-namespaced robots on separate domain IDs. On one 16 GB laptop that is extra processes and RAM for no gain, and the namespaced-robot layout planned for v4 would have to change. My own adapter keeps one DDS domain, talks to each robot's Nav2 action server directly, and counts as written work. free_fleet stays a reference for how to map RMF commands onto Nav2.
+
+## Rules
+- Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
+- Gazebo truth used for scoring only; robots localise with AMCL.
+- `dev_*` scenarios for tuning; `final_*` written after code freeze. ≥3 seeds per comparison.
+- Runs headless; real-time factor recorded with every result.
+- Every result labelled: simulated, built-only or measured.
+
+## Known limits
+(filled in as versions finish)

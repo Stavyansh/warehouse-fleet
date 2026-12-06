@@ -1,0 +1,9 @@
+build/
+install/
+log/
+data/logs/
+__pycache__/
+*.pyc
+.venv/
+*.db3
+*.mcap
