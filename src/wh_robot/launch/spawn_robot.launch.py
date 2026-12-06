@@ -56,13 +56,16 @@ def generate_launch_description():
 
     # One spawner for both controllers. Generous switch timeout: while another
     # robot is being spawned, Gazebo can stall this robot's control loop for
-    # longer than the 5 s default.
+    # longer than the 5 s default, and a reply can take longer than the 10 s
+    # service-call default (then the spawner retries, finds the controller
+    # already active and gives up: seen with 6+ robots in v4).
     spawners = [
         Node(package='controller_manager', executable='spawner', namespace=ns,
              output='screen',
              arguments=['joint_state_broadcaster', 'diff_drive_controller',
                         '--controller-manager', 'controller_manager',
-                        '--controller-manager-timeout', '60', '--switch-timeout', '30'])
+                        '--controller-manager-timeout', '60', '--switch-timeout', '30',
+                        '--service-call-timeout', '60'])
     ]
 
     return LaunchDescription(args + [rsp, spawn, bridge] + spawners)
