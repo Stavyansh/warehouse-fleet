@@ -7,6 +7,9 @@ set +u
 cd "$(dirname "$0")/.."
 N=$1; TAG=$2; GOALS=$3; shift 3
 source /opt/ros/jazzy/setup.bash
+# Keep Gazebo and ROS traffic on this machine: a Wi-Fi drop otherwise stalls
+# Gazebo's multicast discovery and the sim clock (seen in v4).
+export GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 source install/setup.bash
 mkdir -p data/logs
 scripts/stop_sim.sh
