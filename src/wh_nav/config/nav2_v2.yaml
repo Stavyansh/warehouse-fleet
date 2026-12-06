@@ -284,7 +284,7 @@ waypoint_follower:
 velocity_smoother:
   ros__parameters:
     smoothing_frequency: 20.0
-    stamp_smoothed_velocity_with_smoothing_time: false
+    stamp_smoothed_velocity_with_smoothing_time: true
     scale_velocities: false
     feedback: OPEN_LOOP
     max_velocity:

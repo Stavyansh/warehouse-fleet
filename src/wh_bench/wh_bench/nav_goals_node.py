@@ -25,7 +25,8 @@ from tf2_ros import Buffer, TransformListener
 
 from .geometry import yaw_from_quat
 from .layout import Layout
-from .nav_metrics import loc_errors, path_length, summarise
+from .nav_metrics import (loc_errors, min_footprint_clearance, path_length, smoothness,
+                          summarise)
 
 
 class NavGoals(Node):
@@ -36,7 +37,13 @@ class NavGoals(Node):
         self.timeout = self.declare_parameter('timeout', 120.0).value
         self.out = self.declare_parameter('out', 'data/logs/nav_goals').value
         layout = self.declare_parameter('layout', 'src/wh_world/config/layout.yaml').value
-        self.goals = Layout.load(layout).sample_goals(self.n, self.seed)
+        self.layout = Layout.load(layout)
+        self.goals = self.layout.sample_goals(self.n, self.seed)
+        self.tracks = []
+        # Tuning aid: run only these goal numbers (0-based), each started from
+        # the previous goal's pose by teleport. Empty = normal full run.
+        self.subset = list(self.declare_parameter('subset', [-1]).value)
+        self.subset = [i for i in self.subset if i >= 0]
         self.truth, self.est = [], []
         self.create_subscription(Odometry, 'ground_truth', self.on_truth, 50)
         self.tf = Buffer()
@@ -120,6 +127,8 @@ class NavGoals(Node):
         final = self.truth[-1]
         final_err = math.hypot(final[1] - g[0], final[2] - g[1])
         pos, yaw = loc_errors(est, truth)
+        ang_acc, turn = smoothness(truth)
+        self.tracks += [(i, *s) for s in truth[::5]]
         r = {
             'i': i, 'goal': g, 'status': status,
             'success': status == GoalStatus.STATUS_SUCCEEDED and final_err < 0.5,
@@ -129,12 +138,14 @@ class NavGoals(Node):
             'loc_mean_m': float(pos.mean()) if len(pos) else float('nan'),
             'loc_max_m': float(pos.max()) if len(pos) else float('nan'),
             'loc_yaw_max_deg': math.degrees(float(yaw.max())) if len(yaw) else float('nan'),
+            'min_clear_m': min_footprint_clearance(self.layout, truth),
+            'ang_acc_rms': ang_acc, 'turn_deg_per_m': turn,
         }
         self.get_logger().info(
             f"goal {i + 1}/{len(self.goals)} ({g[0]:.1f}, {g[1]:.1f}): "
             f"{'ok' if r['success'] else 'FAIL'} status={status} "
             f"{r['time_s']:.1f}s {r['path_m']:.1f}m final_err={final_err:.2f} "
-            f"loc_max={r['loc_max_m']:.2f}")
+            f"loc_max={r['loc_max_m']:.2f} clear={r['min_clear_m']:.2f}")
         if not r['success']:
             r['reset'] = self.reset_to(g)
         return r
@@ -162,20 +173,31 @@ class NavGoals(Node):
         end = self.now_s() + 3.0
         while self.now_s() < end:
             rclpy.spin_once(self, timeout_sec=0.05)
-        self.get_logger().warn(f'reset robot to goal after failure (teleport ok={ok})')
+        self.get_logger().warn(f'reset robot to ({x:.1f}, {y:.1f}) (teleport ok={ok})')
         return ok
 
     def run(self):
         self.wait_ready()
         sim0 = self.get_clock().now()
         w0 = time.monotonic()
-        results = [self.run_goal(i, g) for i, g in enumerate(self.goals)]
+        if self.subset:
+            results = []
+            for i in self.subset:
+                prev = self.goals[i - 1] if i > 0 else (4.0, 7.5, 0.0)
+                self.reset_to(prev)
+                results.append(self.run_goal(i, self.goals[i]))
+        else:
+            results = [self.run_goal(i, g) for i, g in enumerate(self.goals)]
         sim_s = (self.get_clock().now() - sim0).nanoseconds * 1e-9
         summary = summarise(results)
         summary.update(seed=self.seed, sim_s=sim_s, wall_s=time.monotonic() - w0)
         summary['real_time_factor'] = summary['sim_s'] / summary['wall_s']
         for r in results:
             r.pop('loc_pos')
+        with open(self.out + '_tracks.csv', 'w') as f:
+            f.write('goal,t,x,y,yaw\n')
+            f.writelines(','.join(f'{v:.3f}' if isinstance(v, float) else str(v) for v in row)
+                         + '\n' for row in self.tracks)
         with open(self.out + '.json', 'w') as f:
             json.dump({'summary': summary, 'goals': results}, f, indent=1)
         self.get_logger().info(json.dumps(summary))

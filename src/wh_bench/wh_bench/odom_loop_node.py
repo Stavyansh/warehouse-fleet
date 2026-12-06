@@ -65,7 +65,7 @@ class OdomLoop(Node):
         wall = time.monotonic() - self.started[0]
         sim = self.odom[-1][0] - self.started[1]
         r = odom_errors(self.odom, self.truth)
-        pos_err, yaw_err = r.pop('pos_err'), r.pop('yaw_err')
+        r.pop('pos_err'), r.pop('yaw_err')  # arrays: not stored in the summary
         r.update(laps=self.laps, speed=self.speed, sim_s=sim, wall_s=wall,
                  real_time_factor=sim / wall)
         with open(self.out + '.csv', 'w', newline='') as f:

@@ -15,6 +15,10 @@ ROWS = [('success_rate', 'success rate', '{:.0%}'),
         ('loc_err_mean_m', 'localisation error, mean (m)', '{:.3f}'),
         ('loc_err_p95_m', 'localisation error, 95th pct (m)', '{:.3f}'),
         ('loc_err_max_m', 'localisation error, max (m)', '{:.3f}'),
+        ('min_clear_m', 'closest robot-to-obstacle gap (m)', '{:.3f}'),
+        ('mean_min_clear_m', 'mean per-goal closest gap (m)', '{:.3f}'),
+        ('ang_acc_rms', 'RMS angular accel (rad/s^2)', '{:.2f}'),
+        ('turn_deg_per_m', 'turning per metre (deg/m)', '{:.1f}'),
         ('real_time_factor', 'real-time factor', '{:.2f}')]
 
 label, paths = sys.argv[1], sorted(sys.argv[2:])
@@ -27,6 +31,8 @@ out = [f'{label} (SIMULATED)',
        f"{'metric':34s}" + ''.join(f'{"seed " + str(s):>10s}' for s in seeds)
        + f"{'mean':>10s}{'min':>10s}{'max':>10s}"]
 for k, name, fmt in ROWS:
+    if any(k not in s for s in S):
+        continue
     v = [s[k] for s in S]
     cells = [fmt.format(x) for x in v] + [fmt.format(statistics.mean(v)),
                                           fmt.format(min(v)), fmt.format(max(v))]
