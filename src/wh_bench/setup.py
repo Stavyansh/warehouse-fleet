@@ -7,6 +7,8 @@ setup(
     data_files=[('share/ament_index/resource_index/packages', ['resource/wh_bench']),
                 ('share/wh_bench', ['package.xml'])],
     install_requires=['setuptools'],
+    extras_require={'test': ['pytest']},
+    tests_require=['pytest'],
     zip_safe=True,
     maintainer='Stavyansh',
     description='Benchmark harness for the warehouse fleet',
