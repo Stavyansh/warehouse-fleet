@@ -1,0 +1,47 @@
+# Warehouse layout. All units metres; origin at the south-west corner.
+# x runs east (0..30), y runs north (0..20).
+# The world SDF is generated from this file (scripts/make_world.py), and later
+# versions read the same file for the nav graph and scenarios.
+
+size: [30.0, 20.0]
+wall: {thickness: 0.2, height: 2.5}
+
+# Racks: solid blocks, [x_min, y_min, x_max, y_max], height 2.0 m.
+# Four rows, two blocks each, with a 2 m cross aisle at x 13..15.
+# Aisles between rows are 2 m wide (y 6.5..8.5, 9.5..11.5, 12.5..14.5).
+rack_height: 2.0
+racks:
+  - [6.0, 5.5, 13.0, 6.5]
+  - [15.0, 5.5, 22.0, 6.5]
+  - [6.0, 8.5, 13.0, 9.5]
+  - [15.0, 8.5, 22.0, 9.5]
+  - [6.0, 11.5, 13.0, 12.5]
+  - [15.0, 11.5, 22.0, 12.5]
+  - [6.0, 14.5, 13.0, 15.5]
+  - [15.0, 14.5, 22.0, 15.5]
+
+# Partition between the dock area (south, y < 4) and the rack area.
+# Openings: a wide door at x 2..6 and a narrow passage at x 24..25.
+# The narrow passage has side walls from y 2.5 to 5.5, so it is a 1 m wide,
+# 3 m long corridor that two robots cannot pass in.
+partition_y: 4.0
+partition_openings: [[2.0, 6.0], [24.0, 25.0]]
+narrow_passage: {x: [24.0, 25.0], y: [2.5, 5.5]}
+
+# One-way corridor: the aisle at y 6.5..8.5 (east-bound only; enforced by the
+# nav graph in v5, shown here only as a floor stripe).
+one_way: {x: [6.0, 22.0], y: [6.5, 8.5], direction: east}
+
+# Floor pads (visual only, no collision), [x, y] centre.
+pick_stations:            # against the north wall, each with a table behind it
+  - [8.0, 18.5]
+  - [15.0, 18.5]
+  - [22.0, 18.5]
+dropoff: [28.0, 2.0]
+chargers:                 # along the south wall
+  - [8.0, 1.0]
+  - [10.0, 1.0]
+  - [12.0, 1.0]
+  - [14.0, 1.0]
+  - [16.0, 1.0]
+  - [18.0, 1.0]

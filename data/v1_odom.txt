@@ -1,0 +1,24 @@
+v1: wheel odometry vs Gazebo truth (SIMULATED), ideal (controllers_ideal.yaml)
+loop: 10 m x 3 m rectangle, 1 laps, 0.8 m/s max, 3 runs, headless Gazebo Harmonic
+metric                                mean       min       max
+distance driven (m)                   25.8      25.8      25.8
+final position error (m)             0.001     0.000     0.001
+final heading error (deg)             0.00      0.00      0.00
+max position error (m)               0.004     0.003     0.004
+RMS position error (m)               0.001     0.001     0.002
+drift (% of distance)                 0.00      0.00      0.00
+real-time factor                      1.00      1.00      1.00
+
+v1: wheel odometry vs Gazebo truth (SIMULATED), realistic (controllers.yaml)
+loop: 10 m x 3 m rectangle, 1 laps, 0.8 m/s max, 3 runs, headless Gazebo Harmonic
+metric                                mean       min       max
+distance driven (m)                   25.8      25.8      25.8
+final position error (m)             0.574     0.573     0.574
+final heading error (deg)             5.51      5.51      5.51
+max position error (m)               0.574     0.573     0.574
+RMS position error (m)               0.305     0.305     0.305
+drift (% of distance)                 2.22      2.22      2.22
+real-time factor                      1.00      1.00      1.00
+
+realistic = wheel_separation_multiplier 1.01, left_wheel_radius_multiplier 1.001 (deliberate calibration error)
+ideal = perfect calibration; sim wheels (sphere contact) do not slip, so odometry ~= truth

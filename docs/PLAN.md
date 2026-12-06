@@ -7,7 +7,7 @@ Full brief: `PROJECT_BRIEF.md`.
 
 | # | Build | Done when (measured) | Status |
 |---|---|---|---|
-| v1 | Warehouse world + one robot (lidar, IMU, ros2_control diff drive) | Keyboard drive; odometry vs Gazebo truth error over a fixed loop | in progress |
+| v1 | Warehouse world + one robot (lidar, IMU, ros2_control diff drive) | Keyboard drive; odometry vs Gazebo truth error over a fixed loop | done 2026-12-06 (simulated) |
 | v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | |
 | v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | |
 | v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | |
@@ -32,5 +32,8 @@ Full brief: `PROJECT_BRIEF.md`.
 - Runs headless; real-time factor recorded with every result.
 - Every result labelled: simulated, built-only or measured.
 
+- **Wheel collision is a sphere, not a cylinder** (v1). In ODE a cylinder touches at its edges, which made odometry under-read turns by ~5 %.
+- **Default controller config carries a deliberate calibration error** (v1): track ×1.01, left wheel radius ×1.001, so odometry drifts like a real robot (2.2 % over one 25.8 m lap) and AMCL has something to correct. `controllers_ideal.yaml` has none.
+
 ## Known limits
-(filled in as versions finish)
+- v1: simulated wheels never slip; the calibration error is chosen, not measured. Runs are deterministic (3 runs agree to 1 mm). Keyboard teleop checked to connect (right topic and type), keys not pressed by me.
