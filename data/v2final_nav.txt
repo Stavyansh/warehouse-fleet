@@ -1,0 +1,18 @@
+v2 final: NavFn + DWB (SIMULATED)
+3 seeds x 20 goals, seeded random free-space goals, headless Gazebo Harmonic
+metric                              seed 101  seed 102  seed 103      mean       min       max
+success rate                             95%       95%       85%       92%       85%       95%
+mean time per goal (s)                  37.3      24.8      26.8      29.6      24.8      37.3
+mean path length (m)                   21.77     15.10     16.63     17.83     15.10     21.77
+path / straight line                   1.252     1.177     1.136     1.188     1.136     1.252
+mean speed (m/s)                       0.584     0.609     0.621     0.605     0.584     0.621
+localisation error, mean (m)           0.154     0.148     0.201     0.168     0.148     0.201
+localisation error, 95th pct (m)       0.360     0.306     0.421     0.362     0.306     0.421
+localisation error, max (m)            0.672     0.416     0.718     0.602     0.416     0.718
+closest robot-to-obstacle gap (m)      0.003     0.000     0.037     0.013     0.000     0.037
+mean per-goal closest gap (m)          0.211     0.353     0.385     0.316     0.211     0.385
+RMS angular accel (rad/s^2)             0.66      0.73      0.69      0.70      0.66      0.73
+turning per metre (deg/m)               17.0      28.5      23.4      22.9      17.0      28.5
+real-time factor                        1.00      1.00      1.00      1.00      1.00      1.00
+After each failed goal the robot is teleported onto that goal and AMCL re-seeded.
+failed goals (seed, #, goal, status, final error m): (101, 13, [4.21, 3.58, 1.838], None, 9.81), (102, 4, [6.81, 2.56, 1.949], None, 8.26), (103, 6, [23.58, 11.45, 2.054], None, 0.15), (103, 7, [7.47, 7.38, 0.505], None, 5.61), (103, 16, [22.48, 1.29, -0.346], None, 14.81)

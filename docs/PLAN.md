@@ -9,7 +9,7 @@ Full brief: `PROJECT_BRIEF.md`.
 |---|---|---|---|
 | v1 | Warehouse world + one robot (lidar, IMU, ros2_control diff drive) | Keyboard drive; odometry vs Gazebo truth error over a fixed loop | done 2026-12-06 (simulated) |
 | v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | done 2026-12-06 (simulated) |
-| v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | |
+| v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | done 2026-12-06 (simulated) |
 | v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | |
 | v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | |
 | v6 | Order generator + metrics harness; RMF default = baseline | Orders/h, wait, idle, conflicts, deadlocks for 1–6 robots | |
@@ -30,6 +30,9 @@ Full brief: `PROJECT_BRIEF.md`.
 - **v2 baseline = NavFn + DWB**, generated from Nav2's installed defaults by `wh_nav/config/make_params.py`, so every change from the defaults is explicit. v3 compares Smac + MPPI against it.
 - **Goal seeds:** v2 uses dev seeds 1–3. Final seeds for the v2 vs v3 comparison are created only after v3's parameters are frozen, and the v2 baseline is re-run on them.
 
+- **v3 = Smac 2D + MPPI, inflation 1.0 m / scaling 4.0** (frozen in f3b6795). Chosen on dev seeds for clearance and fewer corner failures; costs time and the east-gap detours. MPPI GoalAngleCritic starts at 0.25 m and progress radius is 0.2 m, otherwise it stalls 0.5 m short.
+- **velocity_smoother re-stamps commands** (both configs): diff_drive_controller dropped stale TwistStamped messages (67–124 per run).
+
 ## Rules
 - Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
 - Gazebo truth used for scoring only; robots localise with AMCL.
@@ -43,3 +46,4 @@ Full brief: `PROJECT_BRIEF.md`.
 ## Known limits
 - v1: simulated wheels never slip; the calibration error is chosen, not measured. Runs are deterministic (3 runs agree to 1 mm). Keyboard teleop checked to connect (right topic and type), keys not pressed by me.
 - v2: 88 % success (53/60, dev seeds 1–3); failures at rack corners (NavFn cannot plan from inside inflation after DWB stalls). Localisation error includes map error (up to 0.32 m). Controller loop sometimes ran at ~7 Hz instead of 20 Hz (CPU). The benchmark teleports the robot onto a failed goal and re-seeds AMCL, so failures don't cascade.
+- v3: final seeds, 98 % vs v2 92 %; v3 slower (paired: +4 to +13 s per goal) and avoids the 1 m east partition gap (detours to 3–4× the straight line). Possible fix later: a smaller inflation radius or a lower cost_travel_multiplier, re-checked on new seeds.

@@ -1,0 +1,18 @@
+v3 final: Smac2D + MPPI (SIMULATED)
+3 seeds x 20 goals, seeded random free-space goals, headless Gazebo Harmonic
+metric                              seed 101  seed 102  seed 103      mean       min       max
+success rate                            100%       95%      100%       98%       95%      100%
+mean time per goal (s)                  41.9      38.9      36.1      39.0      36.1      41.9
+mean path length (m)                   23.05     21.07     20.19     21.44     20.19     23.05
+path / straight line                   1.292     1.565     1.306     1.387     1.292     1.565
+mean speed (m/s)                       0.550     0.542     0.558     0.550     0.542     0.558
+localisation error, mean (m)           0.175     0.181     0.188     0.181     0.175     0.188
+localisation error, 95th pct (m)       0.377     0.351     0.360     0.363     0.351     0.377
+localisation error, max (m)            1.266     0.734     0.653     0.884     0.653     1.266
+closest robot-to-obstacle gap (m)      0.085     0.115     0.097     0.099     0.085     0.115
+mean per-goal closest gap (m)          0.467     0.581     0.519     0.522     0.467     0.581
+RMS angular accel (rad/s^2)             0.27      0.27      0.25      0.26      0.25      0.27
+turning per metre (deg/m)               18.3      27.0      22.7      22.7      18.3      27.0
+real-time factor                        1.00      1.00      1.00      1.00      1.00      1.00
+After each failed goal the robot is teleported onto that goal and AMCL re-seeded.
+failed goals (seed, #, goal, status, final error m): (102, 13, [6.9, 1.61, -0.696], 4, 0.53)

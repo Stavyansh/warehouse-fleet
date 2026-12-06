@@ -1,0 +1,29 @@
+v2 (NavFn + DWB) vs v3 (Smac2D + MPPI), final seeds 101-103 (SIMULATED)
+Seeds written after v3 params were frozen (commit f3b6795). Per-run tables: v2final_nav.txt, v3final_nav.txt.
+
+metric (mean over 3 seeds, [min-max])      v2                  v3
+success                                    92% (55/60) [85-95] 98% (59/60) [95-100]
+closest robot-to-obstacle gap (m)          0.013 [0.000-0.037] 0.099 [0.085-0.115]
+mean per-goal closest gap (m)              0.32 [0.21-0.39]    0.52 [0.47-0.58]
+RMS angular accel (rad/s^2)                0.70 [0.66-0.73]    0.26 [0.25-0.27]
+turning per metre (deg/m)                  22.9                22.7
+mean speed (m/s)                           0.61                0.55
+localisation error mean / p95 / max (m)    0.17 / 0.36 / 0.60  0.18 / 0.36 / 0.88
+
+Paired: goals reached by both (54 of 60)
+seed   n    time v2 / v3 (s)   path v2 / v3 (m)
+101    19   37.3 / 41.1        21.8 / 22.4
+102    18   25.4 / 38.8        15.6 / 21.0
+103    17   26.8 / 34.3        16.6 / 18.8
+v3 is slower per goal by 4-13 s, mostly from longer paths.
+
+Detours: v3 never used the 1 m east opening in the partition (x 24-25). Example, seed 102:
+goal 17 (6.8,1.9)->(23.7,7.8): v3 63.0 m via the west opening (x 4.5), v2 24.0 m via the east one.
+goal 20 (23.4,14.6)->(28.5,2.8): v3 54.4 m via the west opening, v2 17.9 m via the east one.
+Cause: inflation radius 1.0 m with cost_travel_multiplier 2.0 makes every cell of the
+1 m gap high-cost, so Smac prefers a 30-40 m detour. v2 (inflation 0.55) takes the gap.
+
+Failures: v2 5 goals, all hit the 120 s timeout (4 stuck 5.6-14.8 m away, near the partition
+and rack ends; 1 stalled 0.15 m from the goal);
+v3 1 goal (Nav2 reported failure 0.53 m short in the south-west corner).
+Real-time factor 1.00 for all runs.
