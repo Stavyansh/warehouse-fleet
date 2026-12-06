@@ -1,0 +1,7 @@
+# Final scenarios for the v2 vs v3 navigation comparison.
+# Written after v3's parameters were frozen in commit f3b6795; never used for tuning.
+layout: src/wh_world/config/layout.yaml
+goals_per_seed: 20
+min_clearance_m: 0.8
+min_step_m: 5.0
+seeds: [101, 102, 103]
