@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>wh_fleet</name>
+  <version>0.1.0</version>
+  <description>Open-RMF side of the warehouse fleet: nav graph, fleet adapter (EasyFullControl), task tools</description>
+  <maintainer email="212314165+Stavyansh@users.noreply.github.com">Stavyansh</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rmf_fleet_adapter_python</exec_depend>
+  <exec_depend>rmf_traffic_ros2</exec_depend>
+  <exec_depend>rmf_task_ros2</exec_depend>
+  <exec_depend>rmf_task_msgs</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>wh_bench</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-websockets</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

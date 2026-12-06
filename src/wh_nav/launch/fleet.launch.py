@@ -17,12 +17,12 @@ from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, Opa
                             TimerAction)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from wh_fleet.graph import spawn_poses
 
-# (x, y, yaw) in world = map coordinates, spread over the floor so that adding
-# robots one at a time adds them in different areas.
-SPAWNS = [(4.0, 7.5, 0.0), (26.0, 9.0, 3.1416), (12.0, 2.5, 0.0),
-          (4.0, 12.0, 0.0), (26.0, 14.0, 3.1416), (18.0, 2.5, 0.0),
-          (11.0, 17.0, 0.0), (19.0, 17.0, 3.1416)]
+# (x, y, yaw) in world = map coordinates. Since v5 every robot starts on a
+# waypoint of the Open-RMF nav graph (wh_fleet/graph.py), which RMF requires.
+# v4 used other start points (git history, commit b5eae31).
+SPAWNS = spawn_poses()
 
 
 def robot_name(k):

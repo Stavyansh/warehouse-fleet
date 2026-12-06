@@ -11,7 +11,8 @@ kill_matching() {
   done
 }
 for p in "gz sim" component_container parameter_bridge robot_state_publisher \
-         "ros2 launch wh_" nav_goals; do
+         "ros2 launch wh_" nav_goals rmf_traffic rmf_task_dispatcher \
+         "lib/wh_fleet/"; do
   kill_matching -TERM "$p"
 done
 sleep 3

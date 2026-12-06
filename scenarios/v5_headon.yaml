@@ -1,0 +1,15 @@
+# v5 head-on test: two robots swap ends of the 1 m narrow passage (x 24..25).
+# Round 1 puts robot1 north of it (f_1) and robot2 south of it (dropoff).
+# Then 6 swaps; [place, delay s] delays who sets off first, so the robots meet
+# at different points. Without traffic control both try to use the passage at
+# once; with Open-RMF one should wait (or go the long way round).
+round_limit_s: 300
+task_limit_s: 300
+rounds:
+  - {robot1: [f_1], robot2: [dropoff]}
+  - {robot1: [[dropoff, 0]], robot2: [[f_1, 0]]}
+  - {robot1: [[f_1, 0]], robot2: [[dropoff, 2]]}
+  - {robot1: [[dropoff, 2]], robot2: [[f_1, 0]]}
+  - {robot1: [[f_1, 0]], robot2: [[dropoff, 4]]}
+  - {robot1: [[dropoff, 4]], robot2: [[f_1, 0]]}
+  - {robot1: [[f_1, 0]], robot2: [[dropoff, 0]]}

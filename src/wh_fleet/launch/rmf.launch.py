@@ -1,0 +1,37 @@
+"""Open-RMF core for the warehouse: traffic schedule, task dispatcher and our
+fleet adapter. Start the robots first (wh_nav fleet.launch.py).
+
+    ros2 launch wh_fleet rmf.launch.py robots:=6 [server_uri:=ws://localhost:7878]
+
+server_uri: where RMF sends task and fleet state updates (JSON over websocket);
+the v5 benchmark listens there.
+"""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    share = get_package_share_directory('wh_fleet')
+    sim = {'use_sim_time': True}
+    uri = LaunchConfiguration('server_uri')
+    return LaunchDescription([
+        DeclareLaunchArgument('robots', default_value='6'),
+        DeclareLaunchArgument('server_uri', default_value=''),
+        DeclareLaunchArgument('event_log', default_value=''),
+        Node(package='rmf_traffic_ros2', executable='rmf_traffic_schedule',
+             name='rmf_traffic_schedule_primary', output='screen', parameters=[sim]),
+        Node(package='rmf_task_ros2', executable='rmf_task_dispatcher', output='screen',
+             parameters=[sim, {'bidding_time_window': 2.0, 'server_uri': uri,
+                               'use_unique_hex_string_with_task_id': True}]),
+        Node(package='wh_fleet', executable='fleet_adapter', output='screen',
+             parameters=[sim, {'config': os.path.join(share, 'config', 'fleet.yaml'),
+                               'nav_graph': os.path.join(share, 'config', 'nav_graph.yaml'),
+                               'robots': LaunchConfiguration('robots'),
+                               'server_uri': uri,
+                               'event_log': LaunchConfiguration('event_log')}]),
+    ])

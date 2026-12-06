@@ -9,7 +9,8 @@ memory (MB, total minus available). Groups:
   gz     - Gazebo server
   nav2   - Nav2 containers (one per robot)
   robot  - bridges, robot_state_publisher, controller spawners
-  bench  - nav_goals test nodes
+  bench  - test nodes (nav_goals, wh_fleet bench)
+  rmf    - Open-RMF schedule, dispatcher and our fleet adapter
   other  - any other process started from /opt/ros or this workspace
 """
 import csv
@@ -19,7 +20,7 @@ import time
 
 import psutil
 
-GROUPS = ['gz', 'nav2', 'robot', 'bench', 'other']
+GROUPS = ['gz', 'nav2', 'robot', 'bench', 'rmf', 'other']
 
 
 def group(cmd):
@@ -29,8 +30,10 @@ def group(cmd):
         return 'nav2'
     if any(s in cmd for s in ('parameter_bridge', 'robot_state_publisher', 'spawner')):
         return 'robot'
-    if 'nav_goals' in cmd:
+    if 'nav_goals' in cmd or 'lib/wh_fleet/bench' in cmd:
         return 'bench'
+    if 'rmf_' in cmd or 'lib/wh_fleet/' in cmd:
+        return 'rmf'
     if '/opt/ros/' in cmd or 'warehouse-fleet/install' in cmd:
         return 'other'
     return None
