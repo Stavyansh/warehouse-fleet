@@ -1,0 +1,14 @@
+v2 baseline: Nav2 NavFn + DWB, AMCL on SLAM map, realistic odometry (SIMULATED)
+3 seeds x 20 goals, seeded random free-space goals, headless Gazebo Harmonic
+metric                                seed 1    seed 2    seed 3      mean       min       max
+success rate                             85%       95%       85%       88%       85%       95%
+mean time per goal (s)                  27.5      30.9      32.8      30.4      27.5      32.8
+mean path length (m)                   17.57     19.38     19.93     18.96     17.57     19.93
+path / straight line                   1.234     1.151     1.232     1.206     1.151     1.234
+mean speed (m/s)                       0.640     0.627     0.609     0.625     0.609     0.640
+localisation error, mean (m)           0.178     0.204     0.227     0.203     0.178     0.227
+localisation error, 95th pct (m)       0.343     0.362     0.392     0.366     0.343     0.392
+localisation error, max (m)            0.760     0.820     0.791     0.790     0.760     0.820
+real-time factor                        1.00      1.00      1.00      1.00      1.00      1.00
+After each failed goal the robot is teleported onto that goal and AMCL re-seeded.
+failed goals (seed, #, goal, status, final error m): (1, 9, [23.12, 10.79, 2.264], 6, 6.6), (1, 12, [12.78, 1.12, 2.325], None, 12.2), (1, 14, [7.49, 2.19, 0.784], 4, 0.51), (2, 16, [15.67, 17.08, -1.603], None, 16.81), (3, 4, [26.04, 10.46, 1.516], None, 7.54), (3, 13, [8.55, 1.27, 2.224], None, 16.58), (3, 14, [24.02, 8.21, -2.194], None, 5.31)

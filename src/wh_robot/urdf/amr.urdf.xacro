@@ -182,9 +182,12 @@
   <gazebo>
     <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
       <parameters>$(arg controllers)</parameters>
-      <xacro:if value="${ns != ''}">
-        <ros><namespace>${ns}</namespace></ros>
-      </xacro:if>
+      <!-- Standard topic names: <ns>/cmd_vel (TwistStamped) and <ns>/odom. -->
+      <ros>
+        <xacro:if value="${ns != ''}"><namespace>${ns}</namespace></xacro:if>
+        <remapping>${gzp}/diff_drive_controller/cmd_vel:=${gzp}/cmd_vel</remapping>
+        <remapping>${gzp}/diff_drive_controller/odom:=${gzp}/odom</remapping>
+      </ros>
     </plugin>
     <!-- True pose from the simulator, for scoring only (never used by the robot). -->
     <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">

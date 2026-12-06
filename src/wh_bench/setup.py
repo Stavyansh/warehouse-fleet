@@ -13,5 +13,7 @@ setup(
     maintainer='Stavyansh',
     description='Benchmark harness for the warehouse fleet',
     license='Apache-2.0',
-    entry_points={'console_scripts': ['odom_loop = wh_bench.odom_loop_node:main']},
+    entry_points={'console_scripts': ['odom_loop = wh_bench.odom_loop_node:main',
+                                      'map_drive = wh_bench.map_drive_node:main',
+                                      'nav_goals = wh_bench.nav_goals_node:main']},
 )

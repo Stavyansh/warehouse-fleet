@@ -5,4 +5,4 @@ source /opt/ros/jazzy/setup.bash
 NS=${1:-}
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
   -p stamped:=true -p frame_id:=base_footprint \
-  -r cmd_vel:=${NS:+/$NS}/diff_drive_controller/cmd_vel
+  -r cmd_vel:=${NS:+/$NS}/cmd_vel

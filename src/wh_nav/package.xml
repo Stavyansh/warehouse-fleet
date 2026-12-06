@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>wh_nav</name>
+  <version>0.1.0</version>
+  <description>Nav2 configuration, map and launch for the warehouse AMR</description>
+  <maintainer email="212314165+Stavyansh@users.noreply.github.com">Stavyansh</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>wh_world</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

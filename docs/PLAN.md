@@ -8,7 +8,7 @@ Full brief: `PROJECT_BRIEF.md`.
 | # | Build | Done when (measured) | Status |
 |---|---|---|---|
 | v1 | Warehouse world + one robot (lidar, IMU, ros2_control diff drive) | Keyboard drive; odometry vs Gazebo truth error over a fixed loop | done 2026-12-06 (simulated) |
-| v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | |
+| v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | done 2026-12-06 (simulated) |
 | v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | |
 | v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | |
 | v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | |
@@ -24,6 +24,11 @@ Full brief: `PROJECT_BRIEF.md`.
 
 - **Fleet adapter: my own Python adapter on RMF EasyFullControl, not free_fleet** (2026-12-06).
   free_fleet does support Jazzy (`jazzy` branch, README lists Ubuntu 24.04 + Jazzy), but it needs a zenoh router, one `zenoh-bridge-ros2dds` per robot, CycloneDDS and non-namespaced robots on separate domain IDs. On one 16 GB laptop that is extra processes and RAM for no gain, and the namespaced-robot layout planned for v4 would have to change. My own adapter keeps one DDS domain, talks to each robot's Nav2 action server directly, and counts as written work. free_fleet stays a reference for how to map RMF commands onto Nav2.
+- **Robot topics are `cmd_vel` (TwistStamped) and `odom`** (v2), remapped inside the robot's control plugin; Nav2 runs with `enable_stamped_cmd_vel: true`.
+- **Map frame = world frame** (v2). SLAM's map starts at the spawn pose (4, 7.5, yaw 0); `make_map.sh` shifts the saved origin by that amount, so AMCL poses compare directly with Gazebo truth.
+- **The mapping drive is steered by sim truth** (v2), as a data-collection tool only; slam_toolbox itself sees only lidar and (miscalibrated) odometry.
+- **v2 baseline = NavFn + DWB**, generated from Nav2's installed defaults by `wh_nav/config/make_params.py`, so every change from the defaults is explicit. v3 compares Smac + MPPI against it.
+- **Goal seeds:** v2 uses dev seeds 1–3. Final seeds for the v2 vs v3 comparison are created only after v3's parameters are frozen, and the v2 baseline is re-run on them.
 
 ## Rules
 - Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
@@ -37,3 +42,4 @@ Full brief: `PROJECT_BRIEF.md`.
 
 ## Known limits
 - v1: simulated wheels never slip; the calibration error is chosen, not measured. Runs are deterministic (3 runs agree to 1 mm). Keyboard teleop checked to connect (right topic and type), keys not pressed by me.
+- v2: 88 % success (53/60, dev seeds 1–3); failures at rack corners (NavFn cannot plan from inside inflation after DWB stalls). Localisation error includes map error (up to 0.32 m). Controller loop sometimes ran at ~7 Hz instead of 20 Hz (CPU). The benchmark teleports the robot onto a failed goal and re-seeds AMCL, so failures don't cascade.

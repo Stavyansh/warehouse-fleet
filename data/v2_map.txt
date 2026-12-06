@@ -1,0 +1,6 @@
+v2 map check: slam_toolbox map vs true layout (SIMULATED)
+map size 607x403 cells at 0.05 m
+occupied cells: 8090; distance to nearest true obstacle surface:
+  median 0.019 m, 95th pct 0.189 m, max 0.319 m
+  share within 0.10 m: 82.3 %
+free cells (1 in 7 sampled) lying inside true obstacles: 326

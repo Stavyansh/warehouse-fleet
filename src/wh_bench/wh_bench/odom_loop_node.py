@@ -33,8 +33,8 @@ class OdomLoop(Node):
         self.out = self.declare_parameter('out', 'data/logs/v1_odom_loop').value
         self.odom, self.truth = [], []
         self.follower = LoopFollower(loop_in_odom(laps=self.laps), v_max=self.speed)
-        self.cmd = self.create_publisher(TwistStamped, 'diff_drive_controller/cmd_vel', 10)
-        self.create_subscription(Odometry, 'diff_drive_controller/odom',
+        self.cmd = self.create_publisher(TwistStamped, 'cmd_vel', 10)
+        self.create_subscription(Odometry, 'odom',
                                  lambda m: self.odom.append(pose_of(m)), 50)
         self.create_subscription(Odometry, 'ground_truth',
                                  lambda m: self.truth.append(pose_of(m)), 50)
