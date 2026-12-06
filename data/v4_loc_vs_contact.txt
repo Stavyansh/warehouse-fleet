@@ -1,0 +1,19 @@
+v4: large localisation errors vs robot-robot contact (SIMULATED)
+Per goal: big = localisation error exceeded 1 m during the goal; contact = this robot's
+outline touched another robot's (gap < 0.02 m) during the goal; after_reset = the previous
+goal failed, so the robot was teleported onto it and AMCL re-seeded.
+goals 710 loc_max>1m 51
+big=False after_reset=False contact=False : 493
+big=False after_reset=False contact=True : 95
+big=False after_reset=True contact=False : 54
+big=False after_reset=True contact=True : 17
+big=True after_reset=False contact=False : 4
+big=True after_reset=False contact=True : 34
+big=True after_reset=True contact=True : 13
+1 goals 30 big 0 big&contact 0 big&after_reset 0 big&neither 0 contact goals 0
+2 goals 60 big 0 big&contact 0 big&after_reset 0 big&neither 0 contact goals 0
+3 goals 90 big 4 big&contact 4 big&after_reset 0 big&neither 0 contact goals 13
+4 goals 120 big 6 big&contact 5 big&after_reset 2 big&neither 1 contact goals 16
+5 goals 150 big 8 big&contact 6 big&after_reset 2 big&neither 2 contact goals 29
+6 goals 180 big 13 big&contact 12 big&after_reset 3 big&neither 1 contact goals 48
+8 goals 80 big 20 big&contact 20 big&after_reset 6 big&neither 0 contact goals 53

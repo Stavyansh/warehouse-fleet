@@ -10,7 +10,7 @@ Full brief: `PROJECT_BRIEF.md`.
 | v1 | Warehouse world + one robot (lidar, IMU, ros2_control diff drive) | Keyboard drive; odometry vs Gazebo truth error over a fixed loop | done 2026-12-06 (simulated) |
 | v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | done 2026-12-06 (simulated) |
 | v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | done 2026-12-06 (simulated) |
-| v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | |
+| v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | done 2026-12-06 (simulated) |
 | v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | |
 | v6 | Order generator + metrics harness; RMF default = baseline | Orders/h, wait, idle, conflicts, deadlocks for 1–6 robots | |
 | v7 | My allocation policy + battery-aware charging | Policy vs default on frozen scenarios, ≥3 seeds, mean and spread | |
@@ -32,6 +32,10 @@ Full brief: `PROJECT_BRIEF.md`.
 
 - **v3 = Smac 2D + MPPI, inflation 1.0 m / scaling 4.0** (frozen in f3b6795). Chosen on dev seeds for clearance and fewer corner failures; costs time and the east-gap detours. MPPI GoalAngleCritic starts at 0.25 m and progress radius is 0.2 m, otherwise it stalls 0.5 m short.
 - **velocity_smoother re-stamps commands** (both configs): diff_drive_controller dropped stale TwistStamped messages (67–124 per run).
+- **Fleet = one TF tree per robot** (v4): every robot runs in namespace `robot<k>` with `/tf` remapped to `robot<k>/tf`, so frames keep plain names (`map`, `odom`, `base_footprint`). This is nav2_bringup's convention. diff_drive_controller's frame prefix is off.
+- **v4 params = v3 + per-robot topics** (`<robot_namespace>/scan`, `/odom`, footprint), substituted by nav2_bringup. No tuning change, so v4 measures the fleet, not new settings.
+- **Run scripts force localhost traffic** (`GZ_IP=127.0.0.1`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`): a Wi-Fi drop froze Gazebo's discovery and the sim clock mid-run.
+- **run_fleet restarts a run whose Nav2 stacks do not all come up in 240 s** (up to 3 tries, logged).
 
 ## Rules
 - Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
@@ -47,3 +51,4 @@ Full brief: `PROJECT_BRIEF.md`.
 - v1: simulated wheels never slip; the calibration error is chosen, not measured. Runs are deterministic (3 runs agree to 1 mm). Keyboard teleop checked to connect (right topic and type), keys not pressed by me.
 - v2: 88 % success (53/60, dev seeds 1–3); failures at rack corners (NavFn cannot plan from inside inflation after DWB stalls). Localisation error includes map error (up to 0.32 m). Controller loop sometimes ran at ~7 Hz instead of 20 Hz (CPU). The benchmark teleports the robot onto a failed goal and re-seeds AMCL, so failures don't cascade.
 - v3: final seeds, 98 % vs v2 92 %; v3 slower (paired: +4 to +13 s per goal) and avoids the 1 m east partition gap (detours to 3–4× the straight line). Possible fix later: a smaller inflation radius or a lower cost_travel_multiplier, re-checked on new seeds.
+- v4: no traffic control yet, so robots touch from 3 robots up (3 per run at N=3, 18 at N=6, 59 at N=8). 47 of the 51 goals with localisation error > 1 m had a robot-robot contact. N=1 had 3 localisation misses (Nav2 said done, truth 0.6–1.2 m off) in open areas. The teleport after a failed goal can put a robot near another one. Start-up: a Nav2 container occasionally never answers the launcher (retry fixes it).
