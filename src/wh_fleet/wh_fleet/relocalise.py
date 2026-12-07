@@ -104,44 +104,55 @@ class MapMatcher:
         return float(self._hits(px, py, ex, ey).mean())
 
     def search(self, pose, beams, radius, step=0.2, yaw_step=math.radians(10),
-               min_clear=0.3):
-        """Best (pose, score) within `radius` m of pose, any heading."""
+               min_clear=0.3, tie=0.03):
+        """Best (pose, score) within `radius` m of pose, any heading.
+
+        Long corridors and rows of identical chargers make several poses fit
+        almost equally well. Among the coarse candidates within `tie` of the
+        best score, the one needing the least change from `pose` wins (1 rad
+        of heading counts like 1 m), then a fine search refines it.
+        """
         r, a, lx = beams
         if len(r) == 0:
             return pose, 0.0
-        x0, y0, _ = pose
+        x0, y0, th0 = pose
         g = np.arange(-radius, radius + 1e-9, step)
         gx, gy = np.meshgrid(x0 + g, y0 + g)
         gx, gy = gx.ravel(), gy.ravel()
         keep = (np.hypot(gx - x0, gy - y0) <= radius) & (self.clearance(gx, gy) >= min_clear)
         gx, gy = gx[keep], gy[keep]
-        best = (pose, -1.0)
         if len(gx) == 0:
-            return best
-        for th in np.arange(-math.pi, math.pi, yaw_step):
-            best = self._best_at(gx, gy, th, r, a, lx, best)
-        # fine search around the coarse best
-        (bx, by, bth), _ = best
+            return pose, -1.0
+        yaws = np.arange(-math.pi, math.pi, yaw_step)
+        sc = np.stack([self._scores(gx, gy, th, r, a, lx) for th in yaws])   # (yaw, xy)
+        near = np.argwhere(sc >= sc.max() - tie)
+        dyaw = np.abs(np.arctan2(np.sin(yaws[near[:, 0]] - th0), np.cos(yaws[near[:, 0]] - th0)))
+        cost = np.hypot(gx[near[:, 1]] - x0, gy[near[:, 1]] - y0) + dyaw
+        k_yaw, k_xy = near[int(np.argmin(cost))]
+        bx, by, bth = gx[k_xy], gy[k_xy], yaws[k_yaw]
+        # fine search around the chosen coarse pose
         f = np.arange(-step, step + 1e-9, step / 4)
         fx, fy = np.meshgrid(bx + f, by + f)
         fx, fy = fx.ravel(), fy.ravel()
-        keep = self.clearance(fx, fy) >= min_clear
-        for th in bth + np.radians(np.arange(-yaw_step_deg(yaw_step), yaw_step_deg(yaw_step) + 1, 2)):
-            best = self._best_at(fx[keep], fy[keep], th, r, a, lx, best)
+        ok = self.clearance(fx, fy) >= min_clear
+        fx, fy = fx[ok], fy[ok]
+        best = ((bx, by, bth), float(sc[k_yaw, k_xy]))
+        d = yaw_step_deg(yaw_step)
+        for th in bth + np.radians(np.arange(-d, d + 1, 2)):
+            if len(fx) == 0:
+                break
+            fs = self._scores(fx, fy, th, r, a, lx)
+            k = int(np.argmax(fs))
+            if fs[k] > best[1]:
+                best = ((fx[k], fy[k], th), float(fs[k]))
         (bx, by, bth), s = best
         return (float(bx), float(by), math.atan2(math.sin(bth), math.cos(bth))), s
 
-    def _best_at(self, gx, gy, th, r, a, lx, best):
-        if len(gx) == 0:
-            return best
+    def _scores(self, gx, gy, th, r, a, lx):
         c, s = math.cos(th), math.sin(th)
         px, py = gx + lx * c, gy + lx * s
         ex, ey = r * np.cos(th + a), r * np.sin(th + a)
-        sc = self._hits(px[:, None], py[:, None], ex[None, :], ey[None, :]).mean(axis=1)
-        k = int(np.argmax(sc))
-        if sc[k] > best[1]:
-            return (gx[k], gy[k], th), float(sc[k])
-        return best
+        return self._hits(px[:, None], py[:, None], ex[None, :], ey[None, :]).mean(axis=1)
 
 
 def yaw_step_deg(yaw_step):
@@ -152,12 +163,26 @@ def angle_diff(a, b):
     return abs(math.atan2(math.sin(a - b), math.cos(a - b)))
 
 
-def verdict(matcher, pose, beams, radius, gain=0.25, floor=0.6):
-    """(lost?, best pose, current score, best score). Lost = another pose at
-    least 0.5 m or 20 degrees away fits clearly better (by `gain`, and to at
-    least `floor`)."""
+def verdict(matcher, pose, beams, radii=(3.0,), gain=0.25, floor=0.6, wide_margin=0.1):
+    """(lost?, best pose, current score, best score, radius used).
+
+    Lost = another pose at least 0.5 m or 20 degrees away fits clearly better
+    (by `gain`, and to at least `floor`). Radii after the first are only
+    tried if the first finds nothing, and a far pose must also beat the best
+    pose of the first radius by `wide_margin`: far jumps are where look-alike
+    places (the charger row) fool a scan matcher.
+    """
     now = matcher.score(pose, beams)
-    best, s = matcher.search(pose, beams, radius)
-    far = (math.hypot(best[0] - pose[0], best[1] - pose[1]) > 0.5
-           or angle_diff(best[2], pose[2]) > math.radians(20))
-    return (far and s >= floor and s >= now + gain), best, now, s
+    first = None
+    for radius in radii:
+        best, s = matcher.search(pose, beams, radius)
+        far = (math.hypot(best[0] - pose[0], best[1] - pose[1]) > 0.5
+               or angle_diff(best[2], pose[2]) > math.radians(20))
+        lost = far and s >= floor and s >= now + gain
+        if first is None:
+            first = (best, s)
+        elif lost:
+            lost = s >= first[1] + wide_margin
+        if lost:
+            return True, best, now, s, radius
+    return False, first[0], now, first[1], radii[0]

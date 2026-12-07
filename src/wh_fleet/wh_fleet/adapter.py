@@ -50,7 +50,7 @@ LEVEL = 'L1'
 RETRIES = 3          # Nav2 attempts per RMF navigate command before giving up
 LOW_SCORE = 0.5      # scan-to-map fit below this for LOW_FOR_S starts a search
 LOW_FOR_S = 3.0
-SEARCH_M = (3.0, 6.0)   # search radius: first try, then wider
+SEARCH_M = (3.0, 6.0)   # search radius; the wider one only when Nav2 keeps failing
 COOLDOWN_S = 10.0    # no new re-localisation this soon after the last one
 
 
@@ -235,10 +235,8 @@ class Robot:
                     return
             if now - self.last_reloc < COOLDOWN_S:
                 return
-            for radius in SEARCH_M:
-                lost, best, s_now, s_best = verdict(self.matcher, pose, beams, radius)
-                if lost:
-                    break
+            radii = SEARCH_M if reason == 'nav2' else SEARCH_M[:1]
+            lost, best, s_now, s_best, radius = verdict(self.matcher, pose, beams, radii)
             self.log('loc_search', self.name, reason=reason, radius=radius, lost=lost,
                      pose=[round(v, 3) for v in pose], best=[round(v, 3) for v in best],
                      score=round(s_now, 3), best_score=round(s_best, 3))

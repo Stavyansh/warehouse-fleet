@@ -44,7 +44,7 @@ def test_score_high_at_truth_low_when_wrong():
 def test_flipped_heading_detected_and_recovered():
     b = fake_scan(TRUTH, blockers=[(23.6, 8.2, 0.35)])   # another robot next to it
     wrong = (TRUTH[0] + 1.2, TRUTH[1] - 1.5, TRUTH[2] - math.pi)
-    lost, best, now, s = verdict(M, wrong, b, radius=3.0)
+    lost, best, now, s, _ = verdict(M, wrong, b)
     assert lost
     assert math.hypot(best[0] - TRUTH[0], best[1] - TRUTH[1]) < 0.2
     assert angle_diff(best[2], TRUTH[2]) < math.radians(5)
@@ -52,11 +52,24 @@ def test_flipped_heading_detected_and_recovered():
 
 def test_no_false_alarm_at_truth_with_robots_around():
     b = fake_scan(TRUTH, blockers=[(23.6, 8.2, 0.35), (22.2, 9.9, 0.35), (24.0, 9.6, 0.35)])
-    lost, _, _, _ = verdict(M, TRUTH, b, radius=3.0)
+    lost, *_ = verdict(M, TRUTH, b, (3.0, 6.0))
     assert not lost
 
 
 def test_small_error_is_not_lost():
     b = fake_scan(TRUTH)
-    lost, _, _, _ = verdict(M, (TRUTH[0] + 0.2, TRUTH[1], TRUTH[2] + 0.1), b, radius=3.0)
+    lost, *_ = verdict(M, (TRUTH[0] + 0.2, TRUTH[1], TRUTH[2] + 0.1), b)
     assert not lost
+
+
+def test_charger_row_prefers_least_change():
+    """v6 case: robot5 on the south row; AMCL had the heading wrong. Several
+    poses along the row fit; the fix must be the one nearest the estimate,
+    not a look-alike 2-6 m away."""
+    truth = (15.32, 2.48, -0.07)
+    b = fake_scan(truth, blockers=[(16.9, 1.9, 0.35)])
+    lost, best, *_ = verdict(M, (15.8, 2.15, -1.7), b, (3.0, 6.0))
+    assert lost
+    # along a corridor the scan fixes position only loosely; AMCL refines it
+    assert math.hypot(best[0] - truth[0], best[1] - truth[1]) < 0.5
+    assert angle_diff(best[2], truth[2]) < math.radians(10)
