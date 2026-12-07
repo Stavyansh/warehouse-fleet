@@ -60,7 +60,8 @@ def run_summary(path):
     rounds = []
     for rd in d['rounds']:
         m = (grid >= rd['start_s']) & (grid <= rd['end_s'])
-        rt = [t for t in tasks if t['round'] == rd['round']]
+        rt = sorted((t for t in tasks if t['round'] == rd['round']),
+                    key=lambda t: (int(t['robot'][5:]), t['release_s']))
         rounds.append({
             'round': rd['round'], 'time_s': rd['end_s'] - rd['start_s'],
             'all_done': all(t['outcome'] == 'done' for t in rt),
@@ -98,8 +99,8 @@ def main():
             for rd in r['rounds']:
                 print(f"   round {rd['round'] + 1}: {'ok  ' if rd['all_done'] else 'FAIL'} "
                       f"{rd['time_s']:6.1f} s, contacts {rd['contacts']}, "
-                      f"min gap {rd['min_gap_m']:.2f} m, paths {rd['paths_m']} m, "
-                      f"stopped {rd['stopped_s']} s")
+                      f"min gap {rd['min_gap_m']:.2f} m, paths r1,r2 {rd['paths_m']} m, "
+                      f"stopped r1,r2 {rd['stopped_s']} s")
 
 
 if __name__ == '__main__':

@@ -4,11 +4,11 @@
 rmf_fleet:
   name: "wh_amr"
   limits:
-    linear: [0.55, 0.8]   # m/s, m/s^2: RMF's planning speed = v3's measured mean speed
-    angular: [0.8, 2.0]   # rad/s, rad/s^2
+    linear: [0.8, 1.0]    # m/s, m/s^2: = Nav2 max speed and accel (v5 fix: 0.55 let robots run ahead of schedule)
+    angular: [1.2, 2.5]   # rad/s, rad/s^2: = Nav2 limits
   profile:
     footprint: 0.43       # m, circle around the 0.64 x 0.56 m body (half diagonal)
-    vicinity: 0.65        # m, RMF keeps other robots' footprints out of this circle
+    vicinity: 0.65        # m, RMF keeps other robots' footprints out of this circle (1.2 tried: deadlocks)
   reversible: False       # Nav2 drives forwards along lanes
   battery_system:         # battery is not modelled until v7; drain is off
     voltage: 24.0

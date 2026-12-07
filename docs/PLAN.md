@@ -11,7 +11,7 @@ Full brief: `PROJECT_BRIEF.md`.
 | v2 | Map once with slam_toolbox; Nav2 + AMCL, one robot | 20 random goals: success, time, path length, localisation error | done 2026-12-06 (simulated) |
 | v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | done 2026-12-06 (simulated) |
 | v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | done 2026-12-06 (simulated) |
-| v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | |
+| v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | done 2026-12-07 (simulated) |
 | v6 | Order generator + metrics harness; RMF default = baseline | Orders/h, wait, idle, conflicts, deadlocks for 1–6 robots | |
 | v7 | My allocation policy + battery-aware charging | Policy vs default on frozen scenarios, ≥3 seeds, mean and spread | |
 | v8 | Failure monitor: stuck, lost, flat battery; reassign | Tasks completed under failures, time to detect, time to reassign | |
@@ -36,6 +36,11 @@ Full brief: `PROJECT_BRIEF.md`.
 - **v4 params = v3 + per-robot topics** (`<robot_namespace>/scan`, `/odom`, footprint), substituted by nav2_bringup. No tuning change, so v4 measures the fleet, not new settings.
 - **Run scripts force localhost traffic** (`GZ_IP=127.0.0.1`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`): a Wi-Fi drop froze Gazebo's discovery and the sim clock mid-run.
 - **run_fleet restarts a run whose Nav2 stacks do not all come up in 240 s** (up to 3 tries, logged).
+- **Main fleet = 6 robots** (v5 on). Scaling sweeps only where a version asks for them.
+- **Nav graph is code** (`wh_fleet/graph.py`, v5): waypoints and lanes written as a list, tested for clearance and connectivity, exported to RMF's YAML. Robots spawn on waypoints. Passage waypoints sit on the map's passage centre (x = 24.72). Aisle 1 is one-way east.
+- **RMF plans at Nav2's real limits** (0.8 m/s, 1.2 rad/s; v5). 0.55 m/s made robots run ahead of schedule. Vicinity stays 0.65 m: 1.2 m deadlocked (up to 1,921 failed negotiations per run).
+- **RMF bench waits for each task to finish before sending the next**, so RMF and plain Nav2 see the same order. Completion comes from RMF's websocket task states.
+- **Battery drain off until v7.**
 
 ## Rules
 - Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
@@ -52,3 +57,4 @@ Full brief: `PROJECT_BRIEF.md`.
 - v2: 88 % success (53/60, dev seeds 1–3); failures at rack corners (NavFn cannot plan from inside inflation after DWB stalls). Localisation error includes map error (up to 0.32 m). Controller loop sometimes ran at ~7 Hz instead of 20 Hz (CPU). The benchmark teleports the robot onto a failed goal and re-seeds AMCL, so failures don't cascade.
 - v3: final seeds, 98 % vs v2 92 %; v3 slower (paired: +4 to +13 s per goal) and avoids the 1 m east partition gap (detours to 3–4× the straight line). Possible fix later: a smaller inflation radius or a lower cost_travel_multiplier, re-checked on new seeds.
 - v4: no traffic control yet, so robots touch from 3 robots up (3 per run at N=3, 18 at N=6, 59 at N=8). 47 of the 51 goals with localisation error > 1 m had a robot-robot contact. N=1 had 3 localisation misses (Nav2 said done, truth 0.6–1.2 m off) in open areas. The teleport after a failed goal can put a robot near another one. Start-up: a Nav2 container occasionally never answers the launcher (retry fixes it).
+- v5: RMF solves the head-on (0 contacts, 1.12 m gap vs 0.14 m) and stops robots wedging (53 vs 31 of 60 tasks), but in the 6-robot fleet robots still touch: 18.9 vs 8.5 contacts per km. Nav2 drifts ≤0.58 m off lanes (95th pct) against RMF's ~0.4 m margin; robots run early or late. Candidates: lane-keeping costmap layer (v9), Nav2 collision monitor. One run per seed, large spread (43–60 tasks done).
