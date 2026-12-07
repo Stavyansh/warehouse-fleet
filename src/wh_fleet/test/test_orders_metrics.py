@@ -45,3 +45,14 @@ def test_order_summary():
     assert s['done'] == 1 and abs(s['orders_per_hour'] - 10) < 1e-9
     assert s['order_time_mean_s'] == 100 and s['wait_mean_s'] == 10
     assert abs(s['distance_m'] - 50) < 1e-9
+
+
+def test_lost_episodes():
+    from wh_fleet.metrics import lost_episodes
+    truth = [(t, 0.0, 0.0, 0.0) for t in range(0, 100)]
+    est = [(t, 0.0 if t < 20 or t >= 50 else 3.0, 0.0, 0.0) for t in range(0, 100, 2)]
+    assert lost_episodes(est, truth) == [(20, 50)]
+    short = [(t, 3.0 if 20 <= t < 26 else 0.0, 0.0, 0.0) for t in range(0, 100, 2)]
+    assert lost_episodes(short, truth) == []
+    open_end = [(t, 3.0 if t >= 80 else 0.0, 0.0, 0.0) for t in range(0, 100, 2)]
+    assert lost_episodes(open_end, truth) == [(80, 98)]

@@ -10,6 +10,11 @@ robot back if another has booked the lane). This adapter is the bridge:
 Each robot runs in its own namespace with its own TF tree (see v4), so the
 adapter keeps one TF buffer per robot, filled from robot<k>/tf.
 
+Since v6 the adapter also checks each robot's localisation once a second by
+matching its lidar scan to the map (relocalise.py). A robot whose AMCL
+estimate has gone wrong gets its goal cancelled, AMCL re-seeded at the pose
+that fits the scan, and its current RMF command sent again.
+
 Structure follows rmf_demos_fleet_adapter (Apache-2.0); the robot side talks to
 Nav2 directly instead of an HTTP fleet manager.
 
@@ -23,13 +28,14 @@ import time
 
 import rclpy
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
 from rclpy.time import Time
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer
@@ -38,8 +44,14 @@ import rmf_adapter
 import rmf_adapter.easy_full_control as rmf_easy
 from rmf_adapter import Adapter
 
+from .relocalise import MapMatcher, verdict
+
 LEVEL = 'L1'
 RETRIES = 3          # Nav2 attempts per RMF navigate command before giving up
+LOW_SCORE = 0.5      # scan-to-map fit below this for LOW_FOR_S starts a search
+LOW_FOR_S = 3.0
+SEARCH_M = (3.0, 6.0)   # search radius: first try, then wider
+COOLDOWN_S = 10.0    # no new re-localisation this soon after the last one
 
 
 def yaw_of(q):
@@ -49,9 +61,9 @@ def yaw_of(q):
 class Robot:
     """One AMR: its TF buffer, its Nav2 action client and the current RMF command."""
 
-    def __init__(self, node, name, config, fleet_handle, log):
+    def __init__(self, node, name, config, fleet_handle, log, matcher=None):
         self.node, self.name, self.config, self.fleet = node, name, config, fleet_handle
-        self.log = log
+        self.log, self.matcher = log, matcher
         self.tf = Buffer()
         group = ReentrantCallbackGroup()
         node.create_subscription(TFMessage, f'/{name}/tf', self.on_tf, 50,
@@ -67,6 +79,16 @@ class Robot:
         self.execution = None       # RMF command being carried out
         self.goal = None            # Nav2 goal handle for it
         self.cmd = 0                # bumps on every new command; stale results are ignored
+        self.dest = None            # (x, y, yaw) of the current RMF command
+        self.scan = None            # latest lidar scan
+        self.lidar_x = None         # lidar offset ahead of base_footprint (m), from TF
+        self.low_since = None       # when the scan fit first dropped below LOW_SCORE
+        self.last_reloc = -1e9
+        self.check_lock = threading.Lock()
+        node.create_subscription(LaserScan, f'/{name}/scan', self.on_scan,
+                                 qos_profile_sensor_data, callback_group=group)
+        self.initialpose = node.create_publisher(PoseWithCovarianceStamped,
+                                                 f'/{name}/initialpose', 10)
 
     # --- state -----------------------------------------------------------------
     def on_tf(self, msg):
@@ -77,9 +99,12 @@ class Robot:
         for t in msg.transforms:
             self.tf.set_transform_static(t, 'tf_static')
 
-    def pose(self):
+    def on_scan(self, msg):
+        self.scan = msg
+
+    def pose(self, at=None):
         try:
-            t = self.tf.lookup_transform('map', 'base_footprint', Time())
+            t = self.tf.lookup_transform('map', 'base_footprint', at or Time())
         except Exception:
             return None
         p, q = t.transform.translation, t.transform.rotation
@@ -112,6 +137,7 @@ class Robot:
             self.cmd += 1
             cmd = self.cmd
             self.execution = execution
+            self.dest = (x, y, dest.yaw)
         self.log('navigate', self.name, cmd=cmd, x=x, y=y, yaw=dest.yaw,
                  waypoint=dest.graph_index)
         self.send(cmd, x, y, dest.yaw, attempt=1)
@@ -159,8 +185,98 @@ class Robot:
         self.log('nav2_failed', self.name, cmd=cmd, status=status, attempt=attempt)
         if attempt < RETRIES:
             threading.Timer(1.0, self.send, (cmd, x, y, yaw, attempt + 1)).start()
+        else:   # Nav2 keeps refusing: is the robot lost?
+            threading.Thread(target=self.check_localisation, args=('nav2',),
+                             daemon=True).start()
         # After the last attempt the command stays open: RMF sees the robot
         # not progressing and its delay grows, which the benchmark counts.
+
+    # --- localisation check ----------------------------------------------------
+    def beams(self):
+        scan = self.scan
+        if scan is None or self.matcher is None:
+            return None, None
+        if self.lidar_x is None:
+            try:
+                t = self.tf.lookup_transform('base_footprint', scan.header.frame_id, Time())
+                self.lidar_x = t.transform.translation.x
+            except Exception:
+                return None, None
+        try:
+            pose = self.pose(Time.from_msg(scan.header.stamp))
+        except Exception:
+            pose = None
+        pose = pose or self.pose()
+        if pose is None:
+            return None, None
+        return pose, MapMatcher.beams(scan.ranges, scan.angle_min, scan.angle_increment,
+                                      self.lidar_x, scan.range_max)
+
+    def check_localisation(self, reason='periodic'):
+        """Called once a second (reason 'periodic') and when Nav2 keeps failing
+        ('nav2'). Re-localises the robot if another pose fits the scan clearly
+        better than AMCL's estimate."""
+        if not self.check_lock.acquire(blocking=False):
+            return
+        try:
+            now = self.node.get_clock().now().nanoseconds * 1e-9
+            pose, beams = self.beams()
+            if pose is None:
+                return
+            score = self.matcher.score(pose, beams)
+            if reason == 'periodic':
+                self.log('loc', self.name, pose=[round(v, 3) for v in pose],
+                         score=round(score, 3))
+                if score >= LOW_SCORE:
+                    self.low_since = None
+                    return
+                self.low_since = self.low_since or now
+                if now - self.low_since < LOW_FOR_S:
+                    return
+            if now - self.last_reloc < COOLDOWN_S:
+                return
+            for radius in SEARCH_M:
+                lost, best, s_now, s_best = verdict(self.matcher, pose, beams, radius)
+                if lost:
+                    break
+            self.log('loc_search', self.name, reason=reason, radius=radius, lost=lost,
+                     pose=[round(v, 3) for v in pose], best=[round(v, 3) for v in best],
+                     score=round(s_now, 3), best_score=round(s_best, 3))
+            if lost:
+                self.relocalise(best, now)
+        finally:
+            self.check_lock.release()
+
+    def relocalise(self, best, now):
+        with self.lock:
+            self.cmd += 1                       # results of the old goal are ignored
+            goal, self.goal = self.goal, None
+            resume = self.execution is not None and self.dest is not None
+        if goal is not None:
+            goal.cancel_goal_async()
+        msg = PoseWithCovarianceStamped()
+        msg.header.frame_id = 'map'
+        msg.header.stamp = self.node.get_clock().now().to_msg()
+        msg.pose.pose.position.x, msg.pose.pose.position.y = best[0], best[1]
+        msg.pose.pose.orientation.z = math.sin(best[2] / 2)
+        msg.pose.pose.orientation.w = math.cos(best[2] / 2)
+        cov = [0.0] * 36
+        cov[0] = cov[7] = 0.05 ** 2 * 4       # (0.1 m)^2
+        cov[35] = math.radians(5) ** 2
+        msg.pose.covariance = cov
+        self.initialpose.publish(msg)
+        self.last_reloc, self.low_since = now, None
+        self.log('relocalised', self.name, to=[round(v, 3) for v in best], resume=resume)
+        time.sleep(2.0)                          # let AMCL settle on the new pose
+        if resume:
+            with self.lock:
+                if self.execution is None:
+                    return
+                self.cmd += 1
+                cmd = self.cmd
+                x, y, yaw = self.dest
+            self.log('resend', self.name, cmd=cmd, x=x, y=y)
+            self.send(cmd, x, y, yaw, attempt=1)
 
     def stop(self, activity):
         with self.lock:
@@ -199,11 +315,15 @@ class FleetAdapter(Node):
         time.sleep(1.0)
         self.fleet = self.adapter.add_easy_fleet(fleet_config)
 
+        map_yaml = self.declare_parameter('map', '').value
+        self.matcher = MapMatcher.from_yaml(map_yaml) if map_yaml else None
         names = sorted(fleet_config.known_robots, key=lambda s: int(s[5:]))[:n_robots]
         self.robots = [Robot(self, n, fleet_config.get_known_robot_configuration(n),
-                             self.fleet, self.log) for n in names]
+                             self.fleet, self.log, self.matcher) for n in names]
         self.get_logger().info(f'fleet wh_amr with {names}')
         threading.Thread(target=self.update_loop, daemon=True).start()
+        if self.matcher is not None:
+            threading.Thread(target=self.monitor_loop, daemon=True).start()
 
     def log(self, event, robot, **kw):
         rec = {'t': self.get_clock().now().nanoseconds * 1e-9, 'event': event,
@@ -221,6 +341,16 @@ class FleetAdapter(Node):
                 except Exception as e:   # one robot's error must not stop the others
                     self.get_logger().error(f'{r.name} update failed: {e}')
             time.sleep(0.1)
+
+
+    def monitor_loop(self):
+        while rclpy.ok():
+            for r in self.robots:
+                try:
+                    r.check_localisation()
+                except Exception as e:
+                    self.get_logger().error(f'{r.name} localisation check failed: {e}')
+            time.sleep(1.0)
 
 
 def main():

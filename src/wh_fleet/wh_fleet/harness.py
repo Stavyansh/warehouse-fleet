@@ -23,10 +23,12 @@ import uuid
 import rclpy
 import websockets
 import yaml
+from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import Odometry
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from rmf_task_msgs.msg import ApiRequest, ApiResponse
 
 from .tasks import QOS
@@ -66,6 +68,13 @@ class Harness(Node):
             self.create_subscription(Odometry, f'/{r}/ground_truth',
                                      lambda m, r=r: self.on_truth(r, m), 50,
                                      callback_group=group)
+        # AMCL's estimate, for scoring only (how often and how long a robot is lost)
+        self.amcl = {r: [] for r in self.robots}
+        amcl_qos = QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        for r in self.robots:
+            self.create_subscription(PoseWithCovarianceStamped, f'/{r}/amcl_pose',
+                                     lambda m, r=r: self.on_amcl(r, m), amcl_qos,
+                                     callback_group=group)
         self.api = self.create_publisher(ApiRequest, '/task_api_requests', QOS)
         self.create_subscription(ApiResponse, '/task_api_responses', self.on_response, 50,
                                  callback_group=group)
@@ -83,6 +92,12 @@ class Harness(Node):
             tr = self.truth[r]
             if not tr or t - tr[-1][0] >= 0.1:
                 tr.append((t, p.position.x, p.position.y, yaw_of(p.orientation)))
+
+    def on_amcl(self, r, m):
+        p = m.pose.pose
+        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        with self.lock:
+            self.amcl[r].append((t, p.position.x, p.position.y, yaw_of(p.orientation)))
 
     def on_response(self, msg):
         try:
@@ -191,6 +206,11 @@ class Harness(Node):
         sim_s, wall_s = t1 - t0, time.monotonic() - w0
         with self.lock:
             truth = {r: list(v) for r, v in self.truth.items()}
+            amcl = {r: list(v) for r, v in self.amcl.items()}
+        with open(self.out + '_amcl.csv', 'w') as f:
+            f.write('robot,t,x,y,yaw\n')
+            for r, tr in amcl.items():
+                f.writelines(f'{r},{t:.2f},{x:.3f},{y:.3f},{a:.3f}\n' for t, x, y, a in tr)
         with open(self.out + '_tracks.csv', 'w') as f:
             f.write('robot,t,x,y,yaw\n')
             for r, tr in truth.items():

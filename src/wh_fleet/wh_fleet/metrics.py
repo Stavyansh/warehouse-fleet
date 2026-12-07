@@ -7,6 +7,7 @@ An order record has release_s, and if it got that far: robot (assigned),
 start_s (first seen underway), finish_s, outcome ('done', 'timeout',
 'failed', 'canceled', 'killed', 'not_started').
 """
+import bisect
 import math
 import statistics as st
 
@@ -94,3 +95,30 @@ def order_summary(orders, robots, tracks, t0, t1):
                           for r in robots),
         'stuck_episodes': len(stuck_episodes(orders, tracks)),
     }
+
+
+def lost_episodes(estimate, truth, err_m=1.0, min_s=10.0):
+    """Stretches where the robot's own estimate was more than `err_m` from the
+    truth for at least `min_s`. estimate, truth: [(t, x, y, yaw), ...] sorted.
+    Returns [(t_start, t_end), ...]; a stretch still open at the end counts."""
+    if not estimate or not truth:
+        return []
+    tt = [p[0] for p in truth]
+    out, start, last = [], None, None
+    for t, x, y, _ in estimate:
+        k = bisect.bisect_left(tt, t)
+        if k == len(tt):
+            k -= 1
+        if abs(tt[k] - t) > 1.0:
+            continue
+        bad = math.hypot(truth[k][1] - x, truth[k][2] - y) > err_m
+        if bad and start is None:
+            start = t
+        if not bad and start is not None:
+            if t - start >= min_s:
+                out.append((start, t))
+            start = None
+        last = t
+    if start is not None and last - start >= min_s:
+        out.append((start, last))
+    return out

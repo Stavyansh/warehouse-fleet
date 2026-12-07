@@ -1,0 +1,163 @@
+"""Localisation check and re-localisation by scan matching (no ROS).
+
+AMCL can lose track of where a robot is: in v6 a robot that turned round
+next to another robot at the narrow passage ended up with its heading
+flipped, then drove the wrong way while its estimate drifted into a wall.
+
+This module answers two questions with the lidar scan and the saved map:
+
+  score(pose, scan)      how well does the scan fit the map if the robot is
+                         at `pose`? = share of beam end points that land
+                         within 0.25 m of a mapped wall or rack.
+  search(pose, scan, r)  which pose within r metres (any heading) fits best?
+
+If some other pose fits clearly better than the current estimate, the robot
+is lost and that pose is where to re-seed AMCL. Other robots in the scan
+lower the score of every candidate equally, so they do not create a false
+"better" pose; that is why the test is "clearly better", not "score low".
+
+The search is brute force over a grid (a correlative scan matcher): coarse
+grid first, then a fine one around the best coarse pose.
+"""
+import math
+
+import numpy as np
+import yaml
+from scipy.ndimage import distance_transform_edt
+
+HIT_M = 0.25          # a beam end point this close to a mapped obstacle counts as a fit
+
+
+def read_pgm(path):
+    with open(path, 'rb') as f:
+        data = f.read()
+    fields, i = [], 0
+    while len(fields) < 4:                       # magic, width, height, maxval
+        while data[i:i + 1].isspace():
+            i += 1
+        if data[i:i + 1] == b'#':
+            i = data.index(b'\n', i)
+            continue
+        j = i
+        while not data[j:j + 1].isspace():
+            j += 1
+        fields.append(data[i:j])
+        i = j
+    w, h = int(fields[1]), int(fields[2])
+    img = np.frombuffer(data, np.uint8, w * h, i + 1).reshape(h, w)
+    return img
+
+
+class MapMatcher:
+    def __init__(self, occupied, resolution, origin):
+        """occupied: bool grid, row 0 = lowest y. origin: (x, y) of cell (0, 0)."""
+        self.res = resolution
+        self.ox, self.oy = origin
+        self.h, self.w = occupied.shape
+        self.dist = distance_transform_edt(~occupied) * resolution   # m to nearest obstacle
+
+    @classmethod
+    def from_yaml(cls, path):
+        meta = yaml.safe_load(open(path))
+        img = read_pgm(path.rsplit('/', 1)[0] + '/' + meta['image']).astype(float)
+        p = img / 255.0 if meta.get('negate', 0) else (255.0 - img) / 255.0
+        occupied = np.flipud(p > meta['occupied_thresh'])
+        return cls(occupied, meta['resolution'], meta['origin'][:2])
+
+    def clearance(self, x, y):
+        """Distance (m) from (x, y) to the nearest mapped obstacle; 0 off the map."""
+        i = np.floor((np.asarray(y) - self.oy) / self.res).astype(int)
+        j = np.floor((np.asarray(x) - self.ox) / self.res).astype(int)
+        ok = (i >= 0) & (i < self.h) & (j >= 0) & (j < self.w)
+        out = np.zeros(np.shape(i))
+        out[ok] = self.dist[i[ok], j[ok]]
+        return out
+
+    def _hits(self, px, py, ex, ey):
+        """ex, ey: end points relative to (px, py), any matching shape."""
+        x, y = px + ex, py + ey
+        i = np.floor((y - self.oy) / self.res).astype(int)
+        j = np.floor((x - self.ox) / self.res).astype(int)
+        ok = (i >= 0) & (i < self.h) & (j >= 0) & (j < self.w)
+        d = np.full(x.shape, np.inf)
+        d[ok] = self.dist[i[ok], j[ok]]
+        return d < HIT_M
+
+    @staticmethod
+    def beams(ranges, angle_min, angle_inc, lidar_x, max_range, keep=90):
+        """Valid beams as (range, angle in robot frame), thinned to about `keep`."""
+        r = np.asarray(ranges, float)
+        a = angle_min + angle_inc * np.arange(len(r))
+        ok = np.isfinite(r) & (r > 0.12) & (r < max_range - 0.05)
+        r, a = r[ok], a[ok]
+        step = max(1, len(r) // keep)
+        return r[::step], a[::step], lidar_x
+
+    def score(self, pose, beams):
+        r, a, lx = beams
+        if len(r) == 0:
+            return 0.0
+        x, y, th = pose
+        c, s = math.cos(th), math.sin(th)
+        px, py = x + lx * c, y + lx * s                # lidar position
+        ex, ey = r * np.cos(th + a), r * np.sin(th + a)
+        return float(self._hits(px, py, ex, ey).mean())
+
+    def search(self, pose, beams, radius, step=0.2, yaw_step=math.radians(10),
+               min_clear=0.3):
+        """Best (pose, score) within `radius` m of pose, any heading."""
+        r, a, lx = beams
+        if len(r) == 0:
+            return pose, 0.0
+        x0, y0, _ = pose
+        g = np.arange(-radius, radius + 1e-9, step)
+        gx, gy = np.meshgrid(x0 + g, y0 + g)
+        gx, gy = gx.ravel(), gy.ravel()
+        keep = (np.hypot(gx - x0, gy - y0) <= radius) & (self.clearance(gx, gy) >= min_clear)
+        gx, gy = gx[keep], gy[keep]
+        best = (pose, -1.0)
+        if len(gx) == 0:
+            return best
+        for th in np.arange(-math.pi, math.pi, yaw_step):
+            best = self._best_at(gx, gy, th, r, a, lx, best)
+        # fine search around the coarse best
+        (bx, by, bth), _ = best
+        f = np.arange(-step, step + 1e-9, step / 4)
+        fx, fy = np.meshgrid(bx + f, by + f)
+        fx, fy = fx.ravel(), fy.ravel()
+        keep = self.clearance(fx, fy) >= min_clear
+        for th in bth + np.radians(np.arange(-yaw_step_deg(yaw_step), yaw_step_deg(yaw_step) + 1, 2)):
+            best = self._best_at(fx[keep], fy[keep], th, r, a, lx, best)
+        (bx, by, bth), s = best
+        return (float(bx), float(by), math.atan2(math.sin(bth), math.cos(bth))), s
+
+    def _best_at(self, gx, gy, th, r, a, lx, best):
+        if len(gx) == 0:
+            return best
+        c, s = math.cos(th), math.sin(th)
+        px, py = gx + lx * c, gy + lx * s
+        ex, ey = r * np.cos(th + a), r * np.sin(th + a)
+        sc = self._hits(px[:, None], py[:, None], ex[None, :], ey[None, :]).mean(axis=1)
+        k = int(np.argmax(sc))
+        if sc[k] > best[1]:
+            return (gx[k], gy[k], th), float(sc[k])
+        return best
+
+
+def yaw_step_deg(yaw_step):
+    return int(round(math.degrees(yaw_step)))
+
+
+def angle_diff(a, b):
+    return abs(math.atan2(math.sin(a - b), math.cos(a - b)))
+
+
+def verdict(matcher, pose, beams, radius, gain=0.25, floor=0.6):
+    """(lost?, best pose, current score, best score). Lost = another pose at
+    least 0.5 m or 20 degrees away fits clearly better (by `gain`, and to at
+    least `floor`)."""
+    now = matcher.score(pose, beams)
+    best, s = matcher.search(pose, beams, radius)
+    far = (math.hypot(best[0] - pose[0], best[1] - pose[1]) > 0.5
+           or angle_diff(best[2], pose[2]) > math.radians(20))
+    return (far and s >= floor and s >= now + gain), best, now, s

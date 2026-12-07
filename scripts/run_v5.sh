@@ -2,6 +2,8 @@
 # v5 benchmark: one scenario with Open-RMF or with plain Nav2, fresh sim per run.
 # Usage: scripts/run_v5.sh <rmf|nav2|orders> <N robots> <scenario.yaml> <tag> <rep> [rep...]
 #   orders (v6): order stream through RMF's dispatcher (wh_fleet harness), fleet_v6.yaml
+# Env: PARAMS=nav2_v6.yaml (Nav2 params, default nav2_v4.yaml);
+#      LOC=1 turns on the adapter's localisation check (v6).
 set +u
 cd "$(dirname "$0")/.."
 MODE=$1; N=$2; SCEN=$3; TAG=$4; shift 4
@@ -21,6 +23,7 @@ for REP in "$@"; do
     RES=$!
     sleep 6
     setsid ros2 launch wh_nav fleet.launch.py robots:="$N" gui:=false \
+      params:="${PARAMS:-nav2_v4.yaml}" \
       > "${OUT}_sim.log" 2>&1 &
     SIM=$!
     for _ in $(seq 1 120); do
@@ -39,7 +42,8 @@ for REP in "$@"; do
   RMF=""
   if [ "$MODE" != nav2 ]; then
     CFG=fleet.yaml; [ "$MODE" = orders ] && CFG=fleet_v6.yaml
-    setsid ros2 launch wh_fleet rmf.launch.py robots:="$N" fleet_config:="$CFG" \
+    MAP=""; [ "${LOC:-0}" = 1 ] && MAP="$PWD/install/wh_nav/share/wh_nav/maps/warehouse.yaml"
+    setsid ros2 launch wh_fleet rmf.launch.py robots:="$N" fleet_config:="$CFG" map:="$MAP" \
       server_uri:=ws://localhost:7878 event_log:="$PWD/${OUT}_events.jsonl" \
       > "${OUT}_rmf.log" 2>&1 &
     RMF=$!
