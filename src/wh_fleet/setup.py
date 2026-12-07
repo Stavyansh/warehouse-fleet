@@ -20,5 +20,7 @@ setup(
     entry_points={'console_scripts': ['make_graph = wh_fleet.graph:main',
                                       'fleet_adapter = wh_fleet.adapter:main',
                                       'dispatch = wh_fleet.tasks:main',
-                                      'bench = wh_fleet.bench:main']},
+                                      'bench = wh_fleet.bench:main',
+                                      'make_orders = wh_fleet.orders:main',
+                                      'harness = wh_fleet.harness:main']},
 )

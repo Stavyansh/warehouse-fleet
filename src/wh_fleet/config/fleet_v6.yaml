@@ -1,0 +1,42 @@
+# Open-RMF fleet config for the warehouse AMRs, read by
+# FleetConfiguration.from_config_files. Format follows rmf_demos'
+# tinyRobot_config.yaml (Apache-2.0); values are for our robot.
+# v6 (orders): same as fleet.yaml, but idle robots go back to their charger.
+rmf_fleet:
+  name: "wh_amr"
+  limits:
+    linear: [0.8, 1.0]    # m/s, m/s^2: = Nav2 max speed and accel (v5 fix: 0.55 let robots run ahead of schedule)
+    angular: [1.2, 2.5]   # rad/s, rad/s^2: = Nav2 limits
+  profile:
+    footprint: 0.43       # m, circle around the 0.64 x 0.56 m body (half diagonal)
+    vicinity: 0.65        # m, RMF keeps other robots' footprints out of this circle (1.2 tried: deadlocks)
+  reversible: False       # Nav2 drives forwards along lanes
+  battery_system:         # battery is not modelled until v7; drain is off
+    voltage: 24.0
+    capacity: 40.0
+    charging_current: 10.0
+  mechanical_system:
+    mass: 20.0
+    moment_of_inertia: 2.0
+    friction_coefficient: 0.22
+  ambient_system:
+    power: 20.0
+  tool_system:
+    power: 0.0
+  recharge_threshold: 0.05
+  recharge_soc: 1.0
+  publish_fleet_state: 10.0
+  account_for_battery_drain: False
+  task_capabilities:
+    loop: True
+    delivery: False
+  actions: []
+  finishing_request: "park"      # idle robots return to their charger (parking spot)
+  responsive_wait: False
+  robots:
+    robot1: {charger: "charger_1"}
+    robot2: {charger: "charger_2"}
+    robot3: {charger: "charger_3"}
+    robot4: {charger: "charger_4"}
+    robot5: {charger: "charger_5"}
+    robot6: {charger: "charger_6"}
