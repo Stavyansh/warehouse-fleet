@@ -104,8 +104,9 @@ def main():
     print('\n'.join(lines))
 
     panels = [('done', 'orders done'), ('order_time_mean_s', 'order time, mean (s)'),
-              ('wait_mean_s', 'wait until a robot starts (s)'), ('soc_min', 'lowest battery')]
-    fig, ax = plt.subplots(1, len(panels), figsize=(15, 4.0))
+              ('wait_mean_s', 'wait until a robot starts (s)'), ('contacts', 'robot-robot contacts'),
+              ('soc_min', 'lowest battery')]
+    fig, ax = plt.subplots(1, len(panels), figsize=(18, 4.0))
     colors = {'minev1': '#bdc1c6', 'minev2': '#8ab4f8', 'mine': '#1a73e8', 'rmf': '#188038'}
     allseeds = sorted(set().union(*(set(res[p]) for p in sets)))
     for a, (k, title) in zip(ax, panels):

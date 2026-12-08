@@ -1,0 +1,47 @@
+HELD-OUT seeds 101-103 (made after the dispatcher was frozen at ad8d171). One run per seed.
+v7: my dispatcher vs Open-RMF default bidding, 6 robots, battery on (SIMULATED, headless)
+
+Orders done per seed:
+  mine (lookahead + cap 3)  s101 20/22  s102 18/19  s103 16/17
+  RMF default (bidding)     s101 16/22  s102 19/19  s103 17/17
+
+mean [min-max] over seeds                 mine (lookahead + cap 3)     RMF default (bidding)
+orders released                                         19 [17-22]                19 [17-22]
+orders done                                             18 [16-20]                17 [16-19]
+orders per hour                                   36.0 [32.0-40.0]          37.6 [32.0-44.9]
+order time, mean (s)                                 437 [372-536]             416 [389-466]
+order time, 95th pct (s)                             772 [603-864]             728 [638-800]
+wait until robot starts (s)                          192 [131-265]             130 [124-138]
+robot idle share                                  0.57 [0.53-0.62]          0.48 [0.42-0.55]
+distance, all robots (m)                          1558 [1395-1701]          1838 [1473-2485]
+stuck >120 s on an order                             0.3 [0.0-1.0]             0.3 [0.0-1.0]
+robot lost (AMCL >1 m off >=10 s)                    0.3 [0.0-1.0]             0.3 [0.0-1.0]
+lost robot-time (min)                                0.5 [0.0-1.6]             0.3 [0.0-0.9]
+re-localisations by adapter                        13.3 [8.0-17.0]          23.7 [16.0-36.0]
+... needed (AMCL >1 m or >20 deg off)              12.0 [6.0-16.0]          21.3 [15.0-34.0]
+... new pose right (<0.5 m, <15 deg)               12.3 [7.0-15.0]          20.7 [13.0-31.0]
+re-seeded pose error (m)                          0.17 [0.10-0.29]          0.15 [0.12-0.21]
+RMF conflicts (negotiations)                      34.3 [24.0-42.0]          51.0 [27.0-74.0]
+failed negotiations                                37.7 [4.0-56.0]         97.3 [48.0-176.0]
+robot-robot contacts                              19.0 [12.0-28.0]          41.3 [28.0-67.0]
+near misses (<0.3 m)                              18.3 [17.0-20.0]          40.7 [25.0-68.0]
+real-time factor                                  1.00 [1.00-1.00]          0.99 [0.98-1.00]
+lowest battery, any robot                         0.36 [0.18-0.51]          0.25 [0.16-0.40]
+charge put back, all robots (batteries)           3.26 [2.95-3.63]          2.50 [1.91-3.11]
+RMF's charge trips                                   0.3 [0.0-1.0]             0.7 [0.0-2.0]
+robots with a flat battery                           0.0 [0.0-0.0]             0.0 [0.0-0.0]
+orders refused by RMF                                0.0 [0.0-0.0]             0.0 [0.0-0.0]
+
+Paired by seed (v7frmf minus v7fmine):
+  orders done                           -4.0  +1.0  +1.0
+  orders per hour                       -8.0  +8.9  +3.9
+  order time, mean (s)                  +63.7  -147.4  +21.7
+  wait until robot starts (s)           -50.3  -126.8  -7.3
+
+Battery: simulated in the fleet adapter (battery.py), scaled down so charging matters in a 30-min run. Charge put back = sum of every rise in reported battery (1.0 = one full battery). A robot parked on its charger is reported idle while it charges; RMF's charge trips = status 'charging'.
+
+Notes:
+- RMF seed 101: 4 of its 6 lost orders got no bid. Late in that run the fleet adapter took
+  11.6-13.7 s to compute 3 bids (window 10 s), and one more order queued behind a slow
+  auction. In the other 5 RMF runs (dev + final) the slowest bid took 4.4 s.
+- Mine: all 4 lost orders were still running when the run ended (cut off); none stuck.
