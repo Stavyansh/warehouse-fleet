@@ -1,0 +1,30 @@
+# v7 FINAL (held-out) order scenario, seed 101, 1.0/min for 1200 s, start battery 0.4-1.0. Made after the dispatcher was frozen at ad8d171.
+seed: 101
+rate_per_min: 1.0
+window_s: 1200.0
+drain_s: 600.0
+order_limit_s: 900.0
+orders:
+- {id: o001, release_s: 52.2, pickup: w_a2, dropoff: dropoff}
+- {id: o002, release_s: 90.0, pickup: e_a3, dropoff: dropoff}
+- {id: o003, release_s: 145.3, pickup: w_a3, dropoff: dropoff}
+- {id: o004, release_s: 216.0, pickup: w_a2, dropoff: dropoff}
+- {id: o005, release_s: 428.7, pickup: pick_2, dropoff: dropoff}
+- {id: o006, release_s: 441.5, pickup: pick_2, dropoff: dropoff}
+- {id: o007, release_s: 529.7, pickup: c_a1, dropoff: dropoff}
+- {id: o008, release_s: 568.0, pickup: c_a1, dropoff: dropoff}
+- {id: o009, release_s: 628.9, pickup: c_a2, dropoff: dropoff}
+- {id: o010, release_s: 642.9, pickup: c_a2, dropoff: dropoff}
+- {id: o011, release_s: 664.6, pickup: pick_2, dropoff: dropoff}
+- {id: o012, release_s: 730.2, pickup: w_a3, dropoff: dropoff}
+- {id: o013, release_s: 821.7, pickup: w_a2, dropoff: dropoff}
+- {id: o014, release_s: 826.5, pickup: f_2, dropoff: dropoff}
+- {id: o015, release_s: 826.9, pickup: c_a3, dropoff: dropoff}
+- {id: o016, release_s: 872.8, pickup: c_a1, dropoff: dropoff}
+- {id: o017, release_s: 900.6, pickup: c_a1, dropoff: dropoff}
+- {id: o018, release_s: 918.9, pickup: pick_3, dropoff: dropoff}
+- {id: o019, release_s: 952.8, pickup: w_a3, dropoff: dropoff}
+- {id: o020, release_s: 1039.3, pickup: c_a2, dropoff: dropoff}
+- {id: o021, release_s: 1175.4, pickup: e_a2, dropoff: dropoff}
+- {id: o022, release_s: 1186.3, pickup: e_a1, dropoff: dropoff}
+initial_soc: [0.804, 0.669, 0.548, 0.775, 0.996, 0.9]
