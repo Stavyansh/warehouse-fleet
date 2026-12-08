@@ -62,3 +62,26 @@ Alarms no injection caused (real = the truth agrees; scored after the run):
   monitor on      1  2 alarms: robot2 lost at 389 s (real), robot1 lost at 414 s (real)
   monitor on      2  7 alarms: robot4 lost at 1063 s (real), robot6 lost at 1105 s (real), robot4 lost at 1176 s (real), robot5 lost at 1208 s (real), robot3 lost at 1237 s (real), robot2 lost at 1238 s (real), robot6 lost at 1312 s (real)
   monitor on      3  6 alarms: robot2 lost at 105 s (real), robot6 lost at 241 s (real), robot2 lost at 380 s (real), robot4 lost at 433 s (real), robot1 lost at 1091 s (real), robot5 lost at 1091 s (real)
+
+Notes (dev phase, written after the runs):
+- Monitor-off seed 1 (7/20): the 3 failed robots kept their orders, and so all 3
+  slots of the dispatcher's work cap (max_active 3); new orders queued behind
+  them until the 900 s order limit.
+- Alarms: every alarm without an injection came with another robot within
+  0.72 m (pushing). Scored with the pose the monitor itself used, all 15 were
+  real (heading >= 11 deg off). An earlier scoring against AMCL's published pose
+  called 5 of them false: AMCL publishes only when it updates, so a still
+  robot's published pose is stale. A beam mask for nearby robots (9051e86) was
+  tried on that wrong evidence and removed (71e8935): the lidar plane (0.30 m)
+  is above the other robots' bodies (top 0.275 m), so robots barely see each
+  other in this simulation.
+- Repeat of monitor on with that (near no-op) mask, same dev seeds: 12, 8, 15
+  orders done (vs 16, 11, 12): run-to-run spread is about as large as the
+  off/on gap, so the held-out comparison uses 5 seeds.
+- In the repeat, a robot kidnapped into a rack aisle stayed lost 14 min: the
+  next aisle looks the same and the nudges rocked back and forth. Fixed in
+  71e8935 (nudges keep their direction); checked offline on synthetic scans.
+- In the repeat, the battery-fault robot (5 %) went flat 1 m from its charger:
+  RMF parked it twice to let traffic by. Detection and reassignment took 1 s.
+- Reassignment waits up to 261 s: the order waits for a slot under the cap and
+  the lookahead may hold it for a busy robot (v7 dispatcher, unchanged).
