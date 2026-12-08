@@ -1,0 +1,37 @@
+DEV seeds 1-3 (used to design the dispatcher; not the held-out result). One run per seed.
+v7: my dispatcher vs Open-RMF default bidding, 6 robots, battery on (SIMULATED, headless)
+
+Orders done per seed:
+  mine, first design        s1 7/20
+  mine, lookahead only      s1 16/20  s2 10/13  s3 12/20
+  mine (lookahead + cap 3)  s1 20/20  s2 11/13  s3 19/20
+  RMF default (bidding)     s1 19/20  s2 13/13  s3 19/20
+
+mean [min-max] over seeds                       mine, first design      mine, lookahead only  mine (lookahead + cap 3)     RMF default (bidding)
+orders released                                                 20                18 [13-20]                18 [13-20]                18 [13-20]
+orders done                                                      7                13 [10-16]                17 [11-20]                17 [13-19]
+orders per hour                                               14.0          25.3 [20.0-32.0]          36.6 [25.7-45.5]          39.6 [37.7-43.0]
+order time, mean (s)                                           268             290 [266-323]             338 [290-373]             375 [311-433]
+order time, 95th pct (s)                                       524             467 [325-546]             550 [459-596]             643 [518-789]
+wait until robot starts (s)                                     29                 11 [3-26]              112 [85-139]              110 [84-130]
+robot idle share                                              0.15          0.34 [0.23-0.52]          0.57 [0.56-0.58]          0.50 [0.42-0.61]
+distance, all robots (m)                                      2715          2044 [1105-2660]          1220 [1051-1307]           1607 [967-2259]
+stuck >120 s on an order                                      16.0           10.3 [4.0-15.0]             3.3 [0.0-5.0]             0.0 [0.0-0.0]
+robot lost (AMCL >1 m off >=10 s)                              1.0             1.0 [0.0-3.0]             0.0 [0.0-0.0]             0.7 [0.0-2.0]
+lost robot-time (min)                                          0.4            6.3 [0.0-18.8]             0.0 [0.0-0.0]             0.7 [0.0-2.2]
+re-localisations by adapter                                   56.0          45.0 [42.0-47.0]            7.3 [4.0-13.0]           13.0 [2.0-29.0]
+... needed (AMCL >1 m or >20 deg off)                         55.0          39.7 [38.0-42.0]             4.7 [3.0-8.0]            9.7 [1.0-20.0]
+... new pose right (<0.5 m, <15 deg)                          45.0          34.7 [23.0-42.0]            7.0 [4.0-12.0]            9.7 [2.0-20.0]
+re-seeded pose error (m)                                      0.19          1.56 [0.16-4.35]          0.13 [0.11-0.18]          0.26 [0.12-0.54]
+RMF conflicts (negotiations)                                 107.0          70.7 [34.0-93.0]          35.3 [31.0-41.0]          44.7 [23.0-70.0]
+failed negotiations                                          357.0        183.0 [41.0-269.0]           28.3 [4.0-61.0]         68.7 [28.0-114.0]
+robot-robot contacts                                          89.0         94.0 [55.0-121.0]          17.3 [11.0-26.0]           26.3 [6.0-54.0]
+near misses (<0.3 m)                                         113.0         90.0 [45.0-120.0]           12.3 [7.0-16.0]           29.7 [6.0-64.0]
+real-time factor                                              0.90          0.97 [0.95-0.99]          1.00 [1.00-1.00]          0.97 [0.93-1.00]
+lowest battery, any robot                                     0.14          0.31 [0.13-0.44]          0.52 [0.43-0.59]          0.33 [0.25-0.43]
+charge put back, all robots (batteries)                       1.04          2.48 [1.63-3.46]          2.50 [2.17-2.77]          2.02 [1.52-2.70]
+RMF's charge trips                                             0.0             0.0 [0.0-0.0]             0.0 [0.0-0.0]             0.0 [0.0-0.0]
+robots with a flat battery                                     0.0             0.0 [0.0-0.0]             0.0 [0.0-0.0]             0.0 [0.0-0.0]
+orders refused by RMF                                          0.0             0.0 [0.0-0.0]             0.0 [0.0-0.0]             0.0 [0.0-0.0]
+
+Battery: simulated in the fleet adapter (battery.py), scaled down so charging matters in a 30-min run. Charge put back = sum of every rise in reported battery (1.0 = one full battery). A robot parked on its charger is reported idle while it charges; RMF's charge trips = status 'charging'.

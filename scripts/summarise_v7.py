@@ -78,7 +78,7 @@ def load(prefix):
 def main():
     out_txt, out_png, sets = sys.argv[1], sys.argv[2], sys.argv[3:]
     res = {p: load(p) for p in sets}
-    label = {p: NAMES.get(re.sub(r'^(final)?v?7?', '', p), p) for p in sets}
+    label = {p: NAMES.get(re.sub(r'^v?7?f?', '', p), p) for p in sets}
     w = 26
     lines = ['v7: my dispatcher vs Open-RMF default bidding, 6 robots, battery on '
              '(SIMULATED, headless)', '', 'Orders done per seed:']
@@ -105,23 +105,32 @@ def main():
 
     panels = [('done', 'orders done'), ('order_time_mean_s', 'order time, mean (s)'),
               ('wait_mean_s', 'wait until a robot starts (s)'), ('soc_min', 'lowest battery')]
-    fig, ax = plt.subplots(1, len(panels), figsize=(15, 3.6))
-    colors = ['#9aa0a6', '#1a73e8', '#5f6368', '#188038']
+    fig, ax = plt.subplots(1, len(panels), figsize=(15, 4.0))
+    colors = {'minev1': '#bdc1c6', 'minev2': '#8ab4f8', 'mine': '#1a73e8', 'rmf': '#188038'}
     allseeds = sorted(set().union(*(set(res[p]) for p in sets)))
     for a, (k, title) in zip(ax, panels):
         for i, p in enumerate(sets):
             for s, v in res[p].items():
                 x = allseeds.index(s) * (len(sets) + 1) + i
-                a.bar(x, v[k], color=colors[i % len(colors)],
+                a.bar(x, v[k], color=colors.get(re.sub(r'^v?7?f?', '', p), '#5f6368'),
                       label=label[p] if s == allseeds[0] else None)
+        if k == 'done':   # how many orders the scenario released, per seed
+            for j, s in enumerate(allseeds):
+                n = max(res[p][s]['orders'] for p in sets if s in res[p])
+                x0 = j * (len(sets) + 1) - 0.5
+                a.plot([x0, x0 + len(sets)], [n, n], color='black', lw=1.2,
+                       label='orders released' if j == 0 else None)
         a.set_xticks([j * (len(sets) + 1) + (len(sets) - 1) / 2 for j in range(len(allseeds))])
         a.set_xticklabels([f'seed {s}' for s in allseeds])
         a.set_title(title, fontsize=10)
         a.spines[['top', 'right']].set_visible(False)
-    ax[0].legend(fontsize=8, frameon=False, loc='lower left')
-    fig.suptitle('v7: my dispatcher vs RMF default, 6 robots, battery on (simulated)',
-                 fontsize=11)
-    fig.tight_layout()
+    h, l = ax[0].get_legend_handles_labels()
+    fig.legend(h, l, loc='upper center', ncol=len(l), fontsize=9, frameon=False,
+               bbox_to_anchor=(0.5, 0.93))
+    kind = 'held-out seeds' if min(allseeds) >= 100 else 'dev seeds'
+    fig.suptitle(f'v7: my dispatcher vs RMF default, 6 robots, battery on, {kind} '
+                 '(simulated, one run per seed)', fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.88))
     fig.savefig(out_png, dpi=120)
 
 

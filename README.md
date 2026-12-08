@@ -15,6 +15,7 @@ A simulated warehouse in which a fleet of autonomous mobile robots takes orders,
 | | Fleet launch (N namespaced robots, own TF/AMCL/Nav2 each); fleet benchmark with robot-robot gaps, CPU and RAM sampling |
 | Open-RMF (traffic schedule, task dispatcher, EasyFullControl) | Nav graph (40 waypoints, 102 lanes) from a waypoint list, with clearance tests; Python fleet adapter (RMF ↔ each robot's Nav2); RMF vs plain-Nav2 benchmark with head-on and 6-robot scenarios |
 | Open-RMF dispatcher bidding (baseline allocation), Nav2 AMCL beam skipping (switched on) | Order generator (seeded Poisson stream, frozen scenario files); metrics harness (releases orders, records task states, true tracks, AMCL); fleet metrics (orders/h, order time, wait, idle, stuck, lost, contacts); localisation check in the adapter (scan-to-map score, local pose search, AMCL re-seed) |
+| Open-RMF charging logic and named-robot task requests; SciPy `linear_sum_assignment`; Nav2's default behaviour tree (copied, one change) | My dispatcher (central queue, late binding, Hungarian matching, congestion and age costs, battery feasibility, lookahead over busy robots, at most 3 robots on orders); simulated battery in the fleet adapter; behaviour-tree change so "Start occupied" triggers a back-up |
 | Gazebo Harmonic, gz_ros2_control, diff_drive_controller | Warehouse world generator (layout file → SDF) |
 | ros_gz_bridge, robot_state_publisher, teleop_twist_keyboard | Robot model (URDF), controller config, launch files |
 | | Odometry test: loop follower, error metrics, run scripts |
@@ -68,16 +69,20 @@ python3 scripts/summarise_v5_all.py data/v5_rmf_vs_nav2.txt docs/img/v5_compare.
 ros2 run wh_fleet make_orders scenarios/my_orders.yaml 7 1.0 1200   # new order stream: seed 7, 1/min, 20 min
 PARAMS=nav2_v6.yaml LOC=1 scripts/run_v5.sh orders 6 scenarios/dev_orders_s1.yaml v6locbs_s1 1   # orders through RMF
 python3 scripts/summarise_v6_all.py data/v6_orders.txt docs/img/v6_orders.png
+PARAMS=nav2_v7.yaml LOC=1 FLEET=fleet_v7.yaml POLICY=mine scripts/run_v5.sh orders 6 scenarios/final_v7_s101.yaml v7fmine_s101 1   # my dispatcher (POLICY=rmf: RMF bidding)
+python3 scripts/summarise_v7.py data/v7_final.txt docs/img/v7_final.png v7fmine v7frmf
 ```
 
 ## Layout
 
     src/wh_world   world generator (config/layout.yaml → warehouse.sdf), sim launch
     src/wh_robot   AMR URDF, ros2_control and bridge config, spawn launch
-    src/wh_nav     map, Nav2 params (generated from Nav2 defaults), slam config, launch
+    src/wh_nav     map, Nav2 params (generated from Nav2 defaults), behaviour tree, slam config, launch
     src/wh_fleet   nav graph, Open-RMF fleet adapter, localisation check, task requests,
-                   RMF/Nav2 benchmark, order generator, metrics harness
-    scenarios/     v5 task lists (head-on, 6-robot seeds), v6 order streams
+                   RMF/Nav2 benchmark, order generator, metrics harness,
+                   dispatcher (allocate.py), battery model (battery.py)
+    scenarios/     v5 task lists (head-on, 6-robot seeds), v6 order streams,
+                   v7 order streams with start battery (dev_v7_*, held-out final_v7_*)
     src/wh_bench   test drivers and metrics (plain Python + thin ROS nodes, pytest)
     scripts/       run, summarise and plot scripts
     data/          result summaries (*.txt); raw logs in data/logs (not committed)
@@ -93,4 +98,6 @@ Plan and decisions: [`docs/PLAN.md`](docs/PLAN.md).
 - Multi-robot bringup uses Nav2's `bringup_launch.py` namespacing (`<robot_namespace>` substitution, `/tf` remapping) as in its `cloned_multi_tb3_simulation_launch.py` example.
 - Open-RMF (Apache-2.0): traffic schedule, task dispatcher and the EasyFullControl fleet adapter API. The adapter's structure and the `fleet.yaml` format follow `rmf_demos_fleet_adapter` (`fleet_adapter.py`, `tinyRobot_config.yaml`); the patrol request follows `rmf_demos_tasks` `dispatch_patrol` (Apache-2.0).
 - The harness listens on the fleet adapter's and dispatcher's `server_uri` websocket, in the place of rmf-web's API server; message formats from the `rmf_api_msgs` JSON schemas (Apache-2.0).
+- `nav_to_pose_v7.xml` is Nav2's default `navigate_to_pose_w_replanning_and_recovery.xml` (Jazzy, Apache-2.0) with one marked change.
+- The dispatcher's matching uses SciPy's `linear_sum_assignment` (BSD-3-Clause). The battery terms follow RMF's fleet config (`battery_system`, `mechanical_system`, `ambient_system`), so RMF's drain predictions use the same model.
 - AMCL beam skipping is Nav2 AMCL's own feature (`do_beamskip`, its default thresholds; nav2_amcl is LGPL-2.1, ported from ROS 1 `amcl`).
