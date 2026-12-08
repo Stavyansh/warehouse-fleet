@@ -3,6 +3,7 @@ fleet adapter. Start the robots first (wh_nav fleet.launch.py).
 
     ros2 launch wh_fleet rmf.launch.py robots:=6 [server_uri:=ws://localhost:7878]
         [fleet_config:=fleet_v6.yaml] [map:=<wh_nav share>/maps/warehouse.yaml]
+        [initial_soc:=0.9,0.6,...]
 
 server_uri: where RMF sends task and fleet state updates (JSON over websocket);
 the v5 benchmark listens there.
@@ -27,6 +28,9 @@ def generate_launch_description():
         DeclareLaunchArgument('fleet_config', default_value='fleet.yaml'),
         # Map for the adapter's localisation check (v6); empty = check off.
         DeclareLaunchArgument('map', default_value=''),
+        # Starting battery per robot, comma-separated (v7; used if the fleet
+        # config accounts for battery drain). Empty = all full.
+        DeclareLaunchArgument('initial_soc', default_value=''),
         Node(package='rmf_traffic_ros2', executable='rmf_traffic_schedule',
              name='rmf_traffic_schedule_primary', output='screen', parameters=[sim]),
         Node(package='rmf_task_ros2', executable='rmf_task_dispatcher', output='screen',
@@ -39,5 +43,6 @@ def generate_launch_description():
                                'robots': LaunchConfiguration('robots'),
                                'server_uri': uri,
                                'event_log': LaunchConfiguration('event_log'),
-                               'map': LaunchConfiguration('map')}]),
+                               'map': LaunchConfiguration('map'),
+                               'initial_soc': LaunchConfiguration('initial_soc')}]),
     ])

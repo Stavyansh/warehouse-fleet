@@ -15,6 +15,11 @@ matching its lidar scan to the map (relocalise.py). A robot whose AMCL
 estimate has gone wrong gets its goal cancelled, AMCL re-seeded at the pose
 that fits the scan, and its current RMF command sent again.
 
+Since v7 each robot also has a simulated battery (battery.py), driven by
+its wheel odometry speed, charged while it stands on its own charger, and
+reported to RMF as the state of charge. A flat robot stops and refuses
+commands (v8 deals with it).
+
 Structure follows rmf_demos_fleet_adapter (Apache-2.0); the robot side talks to
 Nav2 directly instead of an HTTP fleet manager.
 
@@ -27,9 +32,11 @@ import threading
 import time
 
 import rclpy
+import yaml
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_msgs.action import NavigateToPose
+from nav_msgs.msg import Odometry
 from rclpy.action import ActionClient
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -44,6 +51,8 @@ import rmf_adapter
 import rmf_adapter.easy_full_control as rmf_easy
 from rmf_adapter import Adapter
 
+from .battery import CHARGER_RADIUS_M, Battery, BatteryParams
+from .graph import VERTICES
 from .relocalise import MapMatcher, verdict
 
 LEVEL = 'L1'
@@ -52,6 +61,7 @@ LOW_SCORE = 0.5      # scan-to-map fit below this for LOW_FOR_S starts a search
 LOW_FOR_S = 3.0
 SEARCH_M = (3.0, 6.0)   # search radius; the wider one only when Nav2 keeps failing
 COOLDOWN_S = 10.0    # no new re-localisation this soon after the last one
+BATTERY_LOG_S = 10.0
 
 
 def yaw_of(q):
@@ -61,9 +71,15 @@ def yaw_of(q):
 class Robot:
     """One AMR: its TF buffer, its Nav2 action client and the current RMF command."""
 
-    def __init__(self, node, name, config, fleet_handle, log, matcher=None):
+    def __init__(self, node, name, config, fleet_handle, log, matcher=None,
+                 battery=None, charger=None):
         self.node, self.name, self.config, self.fleet = node, name, config, fleet_handle
         self.log, self.matcher = log, matcher
+        self.battery = battery          # Battery, or None = not modelled (always full)
+        self.charger = charger          # (x, y) of this robot's charger
+        self.speed = 0.0                # from wheel odometry
+        self.last_step = None
+        self.last_battery_log = -1e9
         self.tf = Buffer()
         group = ReentrantCallbackGroup()
         node.create_subscription(TFMessage, f'/{name}/tf', self.on_tf, 50,
@@ -89,6 +105,9 @@ class Robot:
                                  qos_profile_sensor_data, callback_group=group)
         self.initialpose = node.create_publisher(PoseWithCovarianceStamped,
                                                  f'/{name}/initialpose', 10)
+        if battery is not None:
+            node.create_subscription(Odometry, f'/{name}/odom', self.on_odom, 20,
+                                     callback_group=group)
 
     # --- state -----------------------------------------------------------------
     def on_tf(self, msg):
@@ -102,6 +121,35 @@ class Robot:
     def on_scan(self, msg):
         self.scan = msg
 
+    def on_odom(self, msg):
+        self.speed = math.hypot(msg.twist.twist.linear.x, msg.twist.twist.linear.y)
+
+    def step_battery(self, pose):
+        """Advance the simulated battery; returns the SoC to report."""
+        if self.battery is None:
+            return 1.0
+        now = self.node.get_clock().now().nanoseconds * 1e-9
+        dt = 0.0 if self.last_step is None else max(0.0, now - self.last_step)
+        self.last_step = now
+        was_flat = self.battery.flat
+        at_charger = math.dist(pose[:2], self.charger) < CHARGER_RADIUS_M
+        charging = self.battery.step(dt, self.speed, at_charger)
+        if now - self.last_battery_log >= BATTERY_LOG_S:
+            self.last_battery_log = now
+            self.log('battery', self.name, soc=round(self.battery.soc, 4), charging=charging)
+        if self.battery.flat and not was_flat:
+            self.log('flat', self.name, pose=[round(v, 3) for v in pose])
+            self.halt()
+        return self.battery.soc
+
+    def halt(self):
+        """Flat battery: stop driving. The RMF command stays open."""
+        with self.lock:
+            self.cmd += 1
+            goal, self.goal = self.goal, None
+        if goal is not None:
+            goal.cancel_goal_async()
+
     def pose(self, at=None):
         try:
             t = self.tf.lookup_transform('map', 'base_footprint', at or Time())
@@ -114,7 +162,7 @@ class Robot:
         pose = self.pose()
         if pose is None:
             return
-        state = rmf_easy.RobotState(LEVEL, pose, 1.0)   # battery: not modelled until v7
+        state = rmf_easy.RobotState(LEVEL, pose, self.step_battery(pose))
         if self.handle is None:
             self.handle = self.fleet.add_robot(self.name, state, self.config,
                                                self.callbacks())
@@ -143,6 +191,9 @@ class Robot:
         self.send(cmd, x, y, dest.yaw, attempt=1)
 
     def send(self, cmd, x, y, yaw, attempt):
+        if self.battery is not None and self.battery.flat:
+            self.log('refused_flat', self.name, cmd=cmd)
+            return
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
         goal.pose.header.frame_id = 'map'
@@ -313,11 +364,25 @@ class FleetAdapter(Node):
         time.sleep(1.0)
         self.fleet = self.adapter.add_easy_fleet(fleet_config)
 
+        # v7: simulated batteries, if the fleet config accounts for drain
+        rmf_fleet = yaml.safe_load(open(config))['rmf_fleet']
+        params = (BatteryParams.from_fleet_config(rmf_fleet)
+                  if rmf_fleet.get('account_for_battery_drain') else None)
+        soc0 = [float(v) for v in
+                str(self.declare_parameter('initial_soc', '').value).split(',') if v.strip()]
+
         map_yaml = self.declare_parameter('map', '').value
         self.matcher = MapMatcher.from_yaml(map_yaml) if map_yaml else None
         names = sorted(fleet_config.known_robots, key=lambda s: int(s[5:]))[:n_robots]
-        self.robots = [Robot(self, n, fleet_config.get_known_robot_configuration(n),
-                             self.fleet, self.log, self.matcher) for n in names]
+        self.robots = []
+        for k, n in enumerate(names):
+            charger = rmf_fleet['robots'][n]['charger']
+            battery = None
+            if params is not None:
+                battery = Battery(params, soc0[k] if k < len(soc0) else 1.0)
+            self.robots.append(Robot(self, n, fleet_config.get_known_robot_configuration(n),
+                                     self.fleet, self.log, self.matcher, battery,
+                                     VERTICES[charger][:2]))
         self.get_logger().info(f'fleet wh_amr with {names}')
         threading.Thread(target=self.update_loop, daemon=True).start()
         if self.matcher is not None:
@@ -361,4 +426,4 @@ def main():
         ex.spin()
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
