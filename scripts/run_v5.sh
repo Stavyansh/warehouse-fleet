@@ -52,12 +52,25 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
     [ "${LOC:-0}" = 1 ] && EXTRA+=("map:=$PWD/install/wh_nav/share/wh_nav/maps/warehouse.yaml")
     SOC=$(python3 -c "import yaml,sys; print(','.join(str(v) for v in (yaml.safe_load(open(sys.argv[1])) or {}).get('initial_soc', [])))" "$SCEN")
     [ -n "$SOC" ] && EXTRA+=("initial_soc:=$SOC")
-    setsid ros2 launch wh_fleet rmf.launch.py robots:="$N" fleet_config:="$CFG" "${EXTRA[@]}" \
-      server_uri:=ws://localhost:7878 event_log:="$PWD/${OUT}_events.jsonl" \
-      > "${OUT}_rmf.log" 2>&1 &
-    RMF=$!
-    sleep 5
-    kill -0 "$RMF" 2>/dev/null || echo "   RMF launch exited: $(head -c 300 "${OUT}_rmf.log")"
+    # Ready once the adapter has added every robot. It can die at start if it
+    # starts before RMF's traffic schedule is reachable; then restart RMF only.
+    for RA in 1 2 3; do
+      rm -f "${OUT}_events.jsonl"
+      setsid ros2 launch wh_fleet rmf.launch.py robots:="$N" fleet_config:="$CFG" "${EXTRA[@]}" \
+        server_uri:=ws://localhost:7878 event_log:="$PWD/${OUT}_events.jsonl" \
+        > "${OUT}_rmf.log" 2>&1 &
+      RMF=$!
+      RREADY=0
+      for _ in $(seq 1 45); do
+        grep -q "process has died" "${OUT}_rmf.log" && break
+        [ "$(grep -c '"robot_added"' "${OUT}_rmf.log")" -ge "$N" ] && { RREADY=1; break; }
+        sleep 2
+      done
+      [ "$RREADY" = 1 ] && break
+      cp "${OUT}_rmf.log" "${OUT}_rmf_fail${RA}.log"
+      echo "   RMF start-up failed (attempt $RA): $(grep -m1 -E 'AssertionError|died' "${OUT}_rmf.log" | head -c 160)"
+      kill -INT -- -"$RMF" 2>/dev/null; sleep 3; kill -9 -- -"$RMF" 2>/dev/null; sleep 2
+    done
   fi
   if [ "$MODE" = orders ]; then
     timeout 5400 ros2 run wh_fleet harness --ros-args -p use_sim_time:=true \

@@ -23,7 +23,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, 'scripts')
 from summarise_v6 import ROWS, fmt, run  # noqa: E402
 
-NAMES = {'rmf': 'RMF default (bidding)', 'mine': 'my dispatcher'}
+NAMES = {'rmf': 'RMF default (bidding)', 'mine': 'mine (lookahead)',
+         'minev1': 'mine, first design'}
 
 
 def battery_stats(base, robots, t0, t1):

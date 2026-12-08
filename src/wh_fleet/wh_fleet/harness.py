@@ -181,9 +181,10 @@ class Harness(Node):
         asyncio.run(serve())
 
     def wait_ready(self, limit_s=180.0):
-        """True once every robot's true pose arrives. False after `limit_s` of
-        wall time without it (the sim's topics were never discovered), so the
-        run script can restart instead of waiting out its whole timeout."""
+        """True once every robot's true pose arrives and RMF's fleet state
+        lists every robot. False after `limit_s` (truth) or 90 s (fleet state)
+        of wall time without them, so the run script can restart instead of
+        waiting out its whole timeout."""
         self.get_logger().info(f'waiting for {self.robots}')
         w0 = time.monotonic()
         while rclpy.ok() and not all(self.truth[r] for r in self.robots):
@@ -192,7 +193,16 @@ class Harness(Node):
                 self.get_logger().error(f'no ground truth from {missing}: not started')
                 return False
             time.sleep(0.2)
-        time.sleep(10.0)          # let the fleet adapter register every robot
+        # RMF's fleet state must list every robot (the adapter is up and has
+        # registered them); without it every order would fail at once
+        w0 = time.monotonic()
+        while rclpy.ok() and not all(r in self.fleet for r in self.robots):
+            if time.monotonic() - w0 > 90.0:
+                missing = [r for r in self.robots if r not in self.fleet]
+                self.get_logger().error(f'no RMF fleet state for {missing}: not started')
+                return False
+            time.sleep(0.5)
+        time.sleep(5.0)
         return True
 
     def state(self, rid):
