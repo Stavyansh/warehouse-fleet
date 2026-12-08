@@ -25,10 +25,7 @@ each robot for being stuck, lost or low on battery. It drives a stuck robot
 clear of a wall, stops a lost robot and searches the whole map for it, and
 reports failures and recoveries on /wh_fleet/health so the dispatcher can
 give the robot's order to another robot. /wh_fleet/inject is a test hook
-that sets a robot's simulated battery (a battery fault). The monitor's
-scan fit ignores beams that end near another robot's estimated position:
-the map has no robots in it, so in a crowd those beams made a well-placed
-robot look lost.
+that sets a robot's simulated battery (a battery fault).
 
 Structure follows rmf_demos_fleet_adapter (Apache-2.0); the robot side talks to
 Nav2 directly instead of an HTTP fleet manager.
@@ -78,8 +75,6 @@ ESCAPE_MPS = 0.1     # v8: speed of the straight escape from a wall
 UNIQUE_SCORE = 0.75  # v8: a whole-map match is trusted only if it fits this well ...
 UNIQUE_MARGIN = 0.05 # ... and beats the best match elsewhere by this much
 NUDGE_M = 0.5        # v8: after an unclear whole-map match, move this far for a new view
-MASK_M = 0.7         # v8: monitor fit drops beams ending this near another robot's centre
-MIN_BEAMS = 20       # v8: fewer beams than this left after masking = no fit this time
 
 
 def yaw_of(q):
@@ -124,8 +119,8 @@ class Robot:
         self.report = report            # v8: publishes health reports for the dispatcher
         self.hold = False               # v8: lost, so no Nav2 goals until found again
         self.unclear = False            # v8: the last whole-map search was not clear
+        self.nudge_dir = 0              # v8: direction of the last nudge (kept while lost)
         self.cmd_vel = node.create_publisher(TwistStamped, f'/{name}/cmd_vel', 10)
-        self.peers = lambda: []         # v8: other robots' (x, y) estimates, set by the fleet
         node.create_subscription(LaserScan, f'/{name}/scan', self.on_scan,
                                  qos_profile_sensor_data, callback_group=group)
         self.initialpose = node.create_publisher(PoseWithCovarianceStamped,
@@ -304,15 +299,9 @@ class Robot:
                 return
             score = self.matcher.score(pose, beams)
             if reason == 'periodic':
-                extra = {}
-                if self.health is not None:
-                    masked, kept = MapMatcher.mask(pose, beams, self.peers(), MASK_M)
-                    self.last_score = (self.matcher.score(pose, masked)
-                                       if kept >= MIN_BEAMS else None)
-                    extra = {'fit': None if self.last_score is None
-                             else round(self.last_score, 3), 'kept': kept}
+                self.last_score = score
                 self.log('loc', self.name, pose=[round(v, 3) for v in pose],
-                         score=round(score, 3), **extra)
+                         score=round(score, 3))
                 if score >= LOW_SCORE:
                     self.low_since = None
                     return
@@ -401,24 +390,25 @@ class Robot:
                 self.hold = True
                 self.drop_goal()
             elif kind == 'recovered':
-                self.hold = False
+                self.hold, self.nudge_dir = False, 0
                 threading.Thread(target=self.resume, daemon=True).start()
             elif kind == 'escape':
                 threading.Thread(target=self.escape, daemon=True).start()
             elif kind == 'global_search':
                 threading.Thread(target=self.global_search, daemon=True).start()
 
-    def escape(self, want=0.35, resume=True, tag='escape'):
+    def escape(self, want=0.35, resume=True, tag='escape', prefer=0):
         """Drive straight forwards or backwards, slowly, to get clear of a wall
-        (or, while lost, to see the place from a slightly different spot)."""
+        (or, while lost, to see the place from a slightly different spot).
+        Returns the direction driven (0 = no room)."""
         scan = self.scan
         if scan is None:
-            return
+            return 0
         d, dist = escape_plan(scan.ranges, scan.angle_min, scan.angle_increment,
-                              self.lidar_x or 0.0, want=want)
+                              self.lidar_x or 0.0, want=want, prefer=prefer)
         self.log(tag, self.name, direction=d, dist=round(dist, 2))
         if d == 0:
-            return
+            return 0
         self.drop_goal()
         time.sleep(0.5)
         clock = self.node.get_clock()
@@ -436,6 +426,7 @@ class Robot:
         time.sleep(1.0)
         if resume and not self.hold:
             self.resume()
+        return d
 
     def global_search(self):
         """Lost: stop, then search the whole map for the pose that fits the scan."""
@@ -443,8 +434,9 @@ class Robot:
             return
         try:
             self.drop_goal()
-            if self.unclear:                     # same view, same answer: move a little
-                self.escape(want=NUDGE_M, resume=False, tag='nudge')
+            if self.unclear:                     # same view, same answer: move on, one way
+                self.nudge_dir = self.escape(want=NUDGE_M, resume=False, tag='nudge',
+                                             prefer=self.nudge_dir) or self.nudge_dir
             time.sleep(1.0)                      # let the robot stop
             pose, beams = self.beams()
             if beams is None:
@@ -523,9 +515,6 @@ class FleetAdapter(Node):
             self.robots.append(Robot(self, n, fleet_config.get_known_robot_configuration(n),
                                      self.fleet, self.log, self.matcher, battery,
                                      VERTICES[charger][:2], monitor, report))
-        for r in self.robots:
-            r.peers = (lambda me=r: [p[:2] for p in (o.pose() for o in self.robots
-                                                     if o is not me) if p is not None])
         self.get_logger().info(f'fleet wh_amr with {names}, failure monitor '
                                f'{"on" if monitor else "off"}')
         threading.Thread(target=self.update_loop, daemon=True).start()

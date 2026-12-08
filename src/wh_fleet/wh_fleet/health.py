@@ -184,10 +184,14 @@ class RobotHealth:
 
 
 def escape_plan(ranges, angle_min, angle_inc, lidar_x, half_len=0.32, half_wid=0.28,
-                margin=0.08, want=0.35):
+                margin=0.08, want=0.35, prefer=0):
     """Drive straight forwards or backwards, whichever has more room, to get
     clear of a wall the robot has been pushed against. Nav2's own back-up
     refuses there: its costmap already counts the robot as touching.
+
+    `prefer` (+1 or -1) keeps that direction while it has room for the whole
+    move: a lost robot nudged to get a new view must keep going one way, or
+    in an aisle it only rocks back and forth and keeps the same view.
 
     Room is measured with the raw lidar, in the lane the footprint sweeps.
     Returns (direction, distance): +1 forwards, -1 backwards, or (0, 0.0)
@@ -203,6 +207,9 @@ def escape_plan(ranges, angle_min, angle_inc, lidar_x, half_len=0.32, half_wid=0
     behind = -x[lane & (x < -half_len)] - half_len
     room_f = float(ahead.min()) if len(ahead) else 10.0
     room_b = float(behind.min()) if len(behind) else 10.0
-    direction, room = (1, room_f) if room_f >= room_b else (-1, room_b)
+    if prefer and (room_f if prefer > 0 else room_b) - margin >= want:
+        direction, room = prefer, (room_f if prefer > 0 else room_b)
+    else:
+        direction, room = (1, room_f) if room_f >= room_b else (-1, room_b)
     dist = min(want, room - margin)
     return (direction, dist) if dist >= 0.05 else (0, 0.0)

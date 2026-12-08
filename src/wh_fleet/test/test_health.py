@@ -110,3 +110,14 @@ def test_escape_takes_only_the_room_there_is():
 
 def test_escape_refuses_when_boxed_in():
     assert escape_plan(*scan_with_walls(front=0.40, back=0.42)) == (0, 0.0)
+
+
+def test_nudge_keeps_its_direction_while_there_is_room():
+    """In an aisle (room both ways) a lost robot must keep going one way,
+    not rock back and forth: more room behind does not flip it."""
+    scan = scan_with_walls(front=3.0, back=5.0)
+    assert escape_plan(*scan, want=0.5)[0] == -1           # no preference: more room
+    assert escape_plan(*scan, want=0.5, prefer=1) == (1, 0.5)
+    # the preferred way is blocked: turn round
+    d, _ = escape_plan(*scan_with_walls(front=0.6, back=5.0), want=0.5, prefer=1)
+    assert d == -1

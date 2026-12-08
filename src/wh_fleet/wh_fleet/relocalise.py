@@ -93,22 +93,6 @@ class MapMatcher:
         step = max(1, len(r) // keep)
         return r[::step], a[::step], lidar_x
 
-    @staticmethod
-    def mask(pose, beams, others, radius=0.7):
-        """Drop beams that end within `radius` m of another robot's estimated
-        centre. The map has no robots in it, so those beams miss the map at
-        a right pose and would make the fit look bad. Returns (beams, kept)."""
-        r, a, lx = beams
-        if len(r) == 0 or not others:
-            return beams, len(r)
-        x, y, th = pose
-        ex = x + lx * math.cos(th) + r * np.cos(th + a)
-        ey = y + lx * math.sin(th) + r * np.sin(th + a)
-        keep = np.ones(len(r), bool)
-        for ox, oy in others:
-            keep &= np.hypot(ex - ox, ey - oy) > radius
-        return (r[keep], a[keep], lx), int(keep.sum())
-
     def score(self, pose, beams):
         r, a, lx = beams
         if len(r) == 0:

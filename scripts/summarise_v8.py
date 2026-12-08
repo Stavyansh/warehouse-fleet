@@ -139,21 +139,33 @@ def per_failure(base, d):
 
 
 def other_alarms(base, d, failures):
-    """Monitor alarms no injection caused, each scored against the truth (simulated):
-    lost is real if AMCL was > 0.5 m or > 15 deg off; stuck is real if the robot
-    moved < 0.5 m in the 50 s before; battery is always real (SoC is simulated)."""
+    """Monitor alarms no injection caused, each scored against the truth (simulated).
+    Lost is real if the pose the monitor itself scored was > 0.3 m or > 10 deg
+    off the truth in most of the 10 s before the alarm (a 10 deg error moves a
+    beam end 0.5 m at 3 m range: the fit cannot be good). Not AMCL's published
+    pose: AMCL publishes only when it updates, so a still robot's is stale.
+    Stuck is real if the robot moved < 0.5 m in the 50 s before; battery is
+    always real (the state of charge is simulated)."""
     truth = tracks_csv(base + '_tracks.csv')
-    est = tracks_csv(base + '_amcl.csv')
+    events = ([json.loads(line) for line in open(base + '_events.jsonl')]
+              if os.path.exists(base + '_events.jsonl') else [])
     used = {(f['robot'], f['alarm_t']) for f in failures}
     out = []
     for h in d.get('health', []):
         if h['event'] != 'failed' or (h['robot'], h['t']) in used:
             continue
         r, t, real = h['robot'], h['t'], None
-        a, g = at(est.get(r, []), t), at(truth.get(r, []), t)
-        if h['reason'] == 'lost' and a and g:
-            dyaw = abs((a[3] - g[3] + math.pi) % (2 * math.pi) - math.pi)
-            real = math.hypot(a[1] - g[1], a[2] - g[2]) > 0.5 or dyaw > math.radians(15)
+        g = at(truth.get(r, []), t)
+        if h['reason'] == 'lost':
+            off = []
+            for e in events:
+                if e.get('robot') == r and e['event'] == 'loc' and t - 10.0 <= e['t'] <= t:
+                    tr, p = at(truth.get(r, []), e['t']), e['pose']
+                    if tr:
+                        dyaw = abs((p[2] - tr[3] + math.pi) % (2 * math.pi) - math.pi)
+                        off.append(math.hypot(p[0] - tr[1], p[1] - tr[2]) > 0.3
+                                   or dyaw > math.radians(10))
+            real = sum(off) > len(off) / 2 if off else None
         elif h['reason'] == 'stuck' and g:
             span = [s for s in truth.get(r, []) if t - 50.0 <= s[0] <= t]
             real = max(math.hypot(s[1] - g[1], s[2] - g[2]) for s in span) < 0.5

@@ -370,8 +370,9 @@ class Harness(Node):
             here = truth[robot][1:3]
             others = [tr[1:3] for r, tr in truth.items() if r != robot]
             rng = random.Random(int(self.sc.get('seed', 0)) * 104729 + len(self.injections))
-            target = kidnap_target(rng, list(self.policy.g.xy.values()), here, others,
-                                   float(f.get('min_jump_m', 8.0)))
+            target = (tuple(f['target']) if 'target' in f     # a fixed spot, for checks
+                      else kidnap_target(rng, list(self.policy.g.xy.values()), here, others,
+                                         float(f.get('min_jump_m', 8.0))))
             rec['target'] = [round(v, 3) for v in target] if target else None
             rec['ok'] = bool(target) and self.injector.teleport(robot, target)
         elif f['type'] == 'battery':

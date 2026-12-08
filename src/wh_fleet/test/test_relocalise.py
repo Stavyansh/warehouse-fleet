@@ -84,20 +84,3 @@ def test_global_search_finds_a_kidnapped_robot():
         assert math.hypot(pose[0] - truth[0], pose[1] - truth[1]) < 0.3
         assert angle_diff(pose[2], truth[2]) < math.radians(6)
         assert s > 0.9
-
-
-def test_mask_removes_beams_that_hit_other_robots():
-    """v8: three robots pressed around this one hide most of the walls; the
-    fit at the right pose looks lost until their beams are dropped, and a
-    wrong pose still fits badly after masking."""
-    x, y, th = TRUTH
-    others = [(x + 0.58 * math.cos(th + math.pi / 2), y + 0.58 * math.sin(th + math.pi / 2)),
-              (x + 0.60 * math.cos(th - math.pi / 2), y + 0.60 * math.sin(th - math.pi / 2)),
-              (x + 0.66 * math.cos(th), y + 0.66 * math.sin(th))]
-    b = fake_scan(TRUTH, blockers=[(ox, oy, 0.33) for ox, oy in others])
-    assert M.score(TRUTH, b) < 0.5
-    mb, kept = M.mask(TRUTH, b, others)
-    assert kept >= 20 and M.score(TRUTH, mb) > 0.9
-    for wrong in [(x + 0.8, y - 0.3, th + math.radians(35)), (x, y, th + math.radians(30))]:
-        assert M.score(wrong, M.mask(wrong, b, others)[0]) < 0.5
-    assert M.mask(TRUTH, b, [])[1] == len(b[0])
