@@ -1,0 +1,32 @@
+v6: 6 robots, orders through Open-RMF default allocation (SIMULATED, headless)
+Seeds 1-3, 1.0 order/min released for 1200 s, 600 s drain, 900 s limit per order.
+
+Orders done per seed:
+  no fixes (1st run)        s1 17/20  s2 7/13  s3 7/20
+  no fixes                  s1 13/20  s2 5/13  s3 14/20
+  loc. check                s1 14/20  s2 13/13  s3 19/20
+  loc. check + beam skip    s1 19/20  s2 13/13  s3 15/20
+
+mean [min-max] over seeds                     no fixes (1st run)                no fixes              loc. check  loc. check + beam skip
+orders released                                       18 [13-20]              18 [13-20]              18 [13-20]              18 [13-20]
+orders done                                            10 [7-17]               11 [5-14]              15 [13-19]              16 [13-19]
+orders per hour                                 21.5 [14.0-34.0]        21.3 [10.0-28.0]        33.2 [28.0-38.6]        34.5 [30.0-38.0]
+order time, mean (s)                               335 [269-403]           319 [254-397]           399 [373-425]           393 [363-418]
+order time, 95th pct (s)                           613 [369-752]           486 [363-562]           678 [650-730]           653 [579-740]
+wait until robot starts (s)                          78 [21-139]             77 [22-137]           118 [106-137]            113 [88-137]
+robot idle share                                0.39 [0.30-0.46]        0.41 [0.33-0.46]        0.47 [0.36-0.59]        0.47 [0.40-0.53]
+distance, all robots (m)                        1201 [1005-1589]          987 [805-1100]        1422 [1049-1710]        1464 [1406-1509]
+stuck >120 s on an order                        20.3 [10.0-35.0]        23.7 [15.0-28.0]          5.0 [0.0-14.0]          3.3 [0.0-10.0]
+robot lost (AMCL >1 m off >=10 s)                            n/a           4.7 [2.0-8.0]           1.0 [0.0-3.0]           0.0 [0.0-0.0]
+lost robot-time (min)                                        n/a          8.7 [0.6-18.1]           2.1 [0.0-6.4]           0.0 [0.0-0.0]
+re-localisations by adapter                        0.0 [0.0-0.0]           0.0 [0.0-0.0]         14.3 [6.0-20.0]          9.3 [7.0-14.0]
+... needed (AMCL >1 m or >20 deg off)              0.0 [0.0-0.0]           0.0 [0.0-0.0]         14.3 [6.0-20.0]          8.7 [6.0-13.0]
+... new pose right (<0.5 m, <15 deg)               0.0 [0.0-0.0]           0.0 [0.0-0.0]         10.0 [6.0-17.0]          8.7 [5.0-14.0]
+re-seeded pose error (m)                                     n/a                     n/a        3.39 [0.09-9.96]        0.12 [0.07-0.16]
+RMF conflicts (negotiations)                    57.0 [55.0-60.0]      204.3 [25.0-542.0]        45.0 [21.0-68.0]        50.0 [39.0-70.0]
+failed negotiations                            74.0 [30.0-158.0]     846.3 [11.0-2482.0]       61.7 [22.0-129.0]        52.3 [12.0-86.0]
+robot-robot contacts                            29.3 [22.0-36.0]        28.3 [15.0-35.0]        19.3 [10.0-37.0]        19.7 [17.0-25.0]
+near misses (<0.3 m)                            35.0 [26.0-49.0]        27.0 [17.0-33.0]        20.7 [12.0-30.0]        23.7 [19.0-28.0]
+real-time factor                                0.99 [0.98-0.99]        1.00 [1.00-1.00]        0.99 [0.98-1.00]        0.99 [0.97-0.99]
+
+Lost = AMCL estimate > 1 m from Gazebo truth for >= 10 s (truth used for scoring only). Re-localisation needed = AMCL > 1 m or > 20 deg off when the check fired; right = new pose < 0.5 m and < 15 deg from truth.

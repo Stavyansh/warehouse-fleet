@@ -2,7 +2,7 @@
 
 A simulated warehouse in which a fleet of autonomous mobile robots takes orders, drives the aisles with Nav2, shares space through Open-RMF, recharges, and recovers when a robot fails.
 
-**Status:** v5 of 12 done. Everything here is **simulated** (Gazebo Harmonic, ROS 2 Jazzy); nothing has run on hardware.
+**Status:** v6 of 12 done. Everything here is **simulated** (Gazebo Harmonic, ROS 2 Jazzy); nothing has run on hardware.
 
 ![v1 layout and odometry loop](docs/img/v1_loop.png)
 
@@ -14,6 +14,7 @@ A simulated warehouse in which a fleet of autonomous mobile robots takes orders,
 | | Map check against the true layout; 20-goal benchmark with reset-after-failure; clearance and smoothness metrics |
 | | Fleet launch (N namespaced robots, own TF/AMCL/Nav2 each); fleet benchmark with robot-robot gaps, CPU and RAM sampling |
 | Open-RMF (traffic schedule, task dispatcher, EasyFullControl) | Nav graph (40 waypoints, 102 lanes) from a waypoint list, with clearance tests; Python fleet adapter (RMF ↔ each robot's Nav2); RMF vs plain-Nav2 benchmark with head-on and 6-robot scenarios |
+| Open-RMF dispatcher bidding (baseline allocation), Nav2 AMCL beam skipping (switched on) | Order generator (seeded Poisson stream, frozen scenario files); metrics harness (releases orders, records task states, true tracks, AMCL); fleet metrics (orders/h, order time, wait, idle, stuck, lost, contacts); localisation check in the adapter (scan-to-map score, local pose search, AMCL re-seed) |
 | Gazebo Harmonic, gz_ros2_control, diff_drive_controller | Warehouse world generator (layout file → SDF) |
 | ros_gz_bridge, robot_state_publisher, teleop_twist_keyboard | Robot model (URDF), controller config, launch files |
 | | Odometry test: loop follower, error metrics, run scripts |
@@ -28,8 +29,9 @@ A simulated warehouse in which a fleet of autonomous mobile robots takes orders,
 | v3 | v2 (NavFn + DWB) vs v3 (Smac 2D + MPPI), new seeds 101–103 × 20 goals, written after v3 was frozen | Success 92 % → 98 % (55 → 59 of 60); closest gap to an obstacle 0.01 → 0.10 m; RMS angular acceleration 0.70 → 0.26 rad/s²; but 4–13 s slower per goal (longer paths) | simulated |
 | v4 | 1–6 robots at once (3 seeds each, plus one 8-robot run), 10 random goals per robot, no traffic control | 6 robots run at real time on the laptop: 8.5 CPU cores, +2.1 GB RAM, Nav2 ~270 MB per robot. Goals reached 98 % (2 robots) → 87 % (6) → 62 % (8). Robot-robot contacts per run: 0 (2) → 18 (6) → 59 (8); 47 of 51 large localisation errors followed a contact | simulated |
 | v5 | Open-RMF vs plain Nav2 (v4), 3 runs each: 2 robots swapping through the 1 m passage ×6; 6 robots × 10 tasks, seeds 1–3 | Head-on: 0 vs 1 contacts, 0 vs 9 near misses, closest gap 1.12 vs 0.14 m, 2 vs 13 long detours, 89 vs 83 s per swap. 6 robots: 53 vs 31 of 60 tasks done, 1.0 vs 3.7 robots stuck, but 88 vs 41 s per task and 18.9 vs 8.5 contacts per km driven; RMF + adapter 1.3 CPU cores | simulated |
+| v6 | 6 robots, orders through RMF's default allocation, 1 order/min for 20 min + 10 min to finish, seeds 1–3 (53 orders), one run each | No fixes: 31–32 of 53 done, 4.7 lost robots and 24 stuck episodes per run. With the localisation check + AMCL beam skipping: 47 of 53 done (34.5 orders/h), 0 lost robots, 3.3 stuck episodes, re-seeds within 0.16 m of truth. Contacts 28 → 20 per run | simulated |
 
-Full numbers: [`data/v1_odom.txt`](data/v1_odom.txt), [`data/v2_map.txt`](data/v2_map.txt), [`data/v2_nav.txt`](data/v2_nav.txt), [`data/v3_compare.txt`](data/v3_compare.txt), [`data/v4_fleet.txt`](data/v4_fleet.txt), [`data/v4_loc_vs_contact.txt`](data/v4_loc_vs_contact.txt), [`data/v5_rmf_vs_nav2.txt`](data/v5_rmf_vs_nav2.txt).
+Full numbers: [`data/v1_odom.txt`](data/v1_odom.txt), [`data/v2_map.txt`](data/v2_map.txt), [`data/v2_nav.txt`](data/v2_nav.txt), [`data/v3_compare.txt`](data/v3_compare.txt), [`data/v4_fleet.txt`](data/v4_fleet.txt), [`data/v4_loc_vs_contact.txt`](data/v4_loc_vs_contact.txt), [`data/v5_rmf_vs_nav2.txt`](data/v5_rmf_vs_nav2.txt), [`data/v6_orders.txt`](data/v6_orders.txt).
 
 ![v2 goals](docs/img/v2_goals.png)
 
@@ -41,7 +43,9 @@ Full numbers: [`data/v1_odom.txt`](data/v1_odom.txt), [`data/v2_map.txt`](data/v
 
 ![v5 RMF vs Nav2](docs/img/v5_compare.png)
 
-**Limits.** v5: Open-RMF fixes the narrow-passage head-on and stops robots wedging, but in the open 6-robot fleet robots still touch, more per km than without RMF. RMF's schedule assumes robots follow the lane on time; Nav2 drifts up to 0.58 m off the lane (95th pct) against a ~0.4 m margin. A larger RMF vicinity (1.2 m) cut contacts on one seed but deadlocked on others, so it was reverted. One run per seed; tasks done ranged 43–60 between seeds. Battery is off until v7. v4 has no traffic control, so robots bump into each other and the bumped robot can lose its position; that is what Open-RMF (v5) is for. The 8-robot result is one run. v3's wide inflation makes the 1 m east opening in the partition too costly, so it detours up to 40 m through the west opening (2 of 60 goals had paths 3–4× the straight line). v2 failures are almost all at rack corners or walls; after a failure the benchmark teleports the robot onto the goal, so failures do not cascade. The v2 row uses development seeds; the v3 comparison uses seeds created after v3 was frozen. Simulated wheels do not slip, so ideal odometry is almost perfect; the "realistic" case uses a calibration error that I chose, not one measured on a real robot. Runs are deterministic, so the three runs agree to within 1 mm; spread here says nothing about real-world variation.
+![v6 orders](docs/img/v6_orders.png)
+
+**Limits.** v6: one run per seed, and runs vary a lot: the same no-fixes setup did 7 and then 14 orders on seed 3. The mean order time rises with the fixes because orders that used to time out now finish (only finished orders count). The localisation check searches 3 m around AMCL's estimate; a robot already 25 m off (seed 1, check without beam skipping) was re-seeded to wrong look-alike places, so far-off robots need a whole-map search (v8). With both fixes, two robots still wedged together in the east aisles on seed 3 (traffic, not localisation). v5: Open-RMF fixes the narrow-passage head-on and stops robots wedging, but in the open 6-robot fleet robots still touch, more per km than without RMF. RMF's schedule assumes robots follow the lane on time; Nav2 drifts up to 0.58 m off the lane (95th pct) against a ~0.4 m margin. A larger RMF vicinity (1.2 m) cut contacts on one seed but deadlocked on others, so it was reverted. One run per seed; tasks done ranged 43–60 between seeds. Battery is off until v7. v4 has no traffic control, so robots bump into each other and the bumped robot can lose its position; that is what Open-RMF (v5) is for. The 8-robot result is one run. v3's wide inflation makes the 1 m east opening in the partition too costly, so it detours up to 40 m through the west opening (2 of 60 goals had paths 3–4× the straight line). v2 failures are almost all at rack corners or walls; after a failure the benchmark teleports the robot onto the goal, so failures do not cascade. The v2 row uses development seeds; the v3 comparison uses seeds created after v3 was frozen. Simulated wheels do not slip, so ideal odometry is almost perfect; the "realistic" case uses a calibration error that I chose, not one measured on a real robot. Runs are deterministic, so the three runs agree to within 1 mm; spread here says nothing about real-world variation.
 
 ## Run it
 
@@ -61,6 +65,9 @@ ros2 launch wh_fleet rmf.launch.py robots:=6  # RMF schedule, dispatcher, fleet 
 ros2 run wh_fleet dispatch robot3 pick_2 dropoff   # send one patrol task
 scripts/run_v5.sh rmf 6 scenarios/v5_fleet_n6_seed1.yaml v5fleet_s1 1   # RMF benchmark (or: nav2)
 python3 scripts/summarise_v5_all.py data/v5_rmf_vs_nav2.txt docs/img/v5_compare.png
+ros2 run wh_fleet make_orders scenarios/my_orders.yaml 7 1.0 1200   # new order stream: seed 7, 1/min, 20 min
+PARAMS=nav2_v6.yaml LOC=1 scripts/run_v5.sh orders 6 scenarios/dev_orders_s1.yaml v6locbs_s1 1   # orders through RMF
+python3 scripts/summarise_v6_all.py data/v6_orders.txt docs/img/v6_orders.png
 ```
 
 ## Layout
@@ -68,8 +75,9 @@ python3 scripts/summarise_v5_all.py data/v5_rmf_vs_nav2.txt docs/img/v5_compare.
     src/wh_world   world generator (config/layout.yaml → warehouse.sdf), sim launch
     src/wh_robot   AMR URDF, ros2_control and bridge config, spawn launch
     src/wh_nav     map, Nav2 params (generated from Nav2 defaults), slam config, launch
-    src/wh_fleet   nav graph, Open-RMF fleet adapter, task requests, RMF/Nav2 benchmark
-    scenarios/     v5 task lists (head-on, 6-robot seeds)
+    src/wh_fleet   nav graph, Open-RMF fleet adapter, localisation check, task requests,
+                   RMF/Nav2 benchmark, order generator, metrics harness
+    scenarios/     v5 task lists (head-on, 6-robot seeds), v6 order streams
     src/wh_bench   test drivers and metrics (plain Python + thin ROS nodes, pytest)
     scripts/       run, summarise and plot scripts
     data/          result summaries (*.txt); raw logs in data/logs (not committed)
@@ -84,3 +92,5 @@ Plan and decisions: [`docs/PLAN.md`](docs/PLAN.md).
 - `gz_ros2_control` and `ros2_controllers` (Apache-2.0) drive the wheels.
 - Multi-robot bringup uses Nav2's `bringup_launch.py` namespacing (`<robot_namespace>` substitution, `/tf` remapping) as in its `cloned_multi_tb3_simulation_launch.py` example.
 - Open-RMF (Apache-2.0): traffic schedule, task dispatcher and the EasyFullControl fleet adapter API. The adapter's structure and the `fleet.yaml` format follow `rmf_demos_fleet_adapter` (`fleet_adapter.py`, `tinyRobot_config.yaml`); the patrol request follows `rmf_demos_tasks` `dispatch_patrol` (Apache-2.0).
+- The harness listens on the fleet adapter's and dispatcher's `server_uri` websocket, in the place of rmf-web's API server; message formats from the `rmf_api_msgs` JSON schemas (Apache-2.0).
+- AMCL beam skipping is Nav2 AMCL's own feature (`do_beamskip`, its default thresholds; nav2_amcl is LGPL-2.1, ported from ROS 1 `amcl`).

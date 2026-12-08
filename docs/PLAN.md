@@ -12,7 +12,7 @@ Full brief: `PROJECT_BRIEF.md`.
 | v3 | Nav2 tuning: Smac planner, MPPI controller | Same 20 goals before/after: time, smoothness, clearance to shelves | done 2026-12-06 (simulated) |
 | v4 | 5–6 namespaced robots, own AMCL + Nav2 each | All reach random goals; RAM/CPU; max robot count | done 2026-12-06 (simulated) |
 | v5 | Open-RMF: nav graph, fleet adapter, traffic schedule | RMF tasks run; narrow-passage head-on conflicts resolved (count) | done 2026-12-07 (simulated) |
-| v6 | Order generator + metrics harness; RMF default = baseline | Orders/h, wait, idle, conflicts, deadlocks for 1–6 robots | |
+| v6 | Order generator + metrics harness; RMF default = baseline | Orders/h, wait, idle, conflicts, deadlocks for 1–6 robots | done 2026-12-08 (simulated; 6 robots only, see Decisions) |
 | v7 | My allocation policy + battery-aware charging | Policy vs default on frozen scenarios, ≥3 seeds, mean and spread | |
 | v8 | Failure monitor: stuck, lost, flat battery; reassign | Tasks completed under failures, time to detect, time to reassign | |
 | v9 | Custom C++ Nav2 costmap layer + GoogleTest | Loads in Nav2; conflicts/near-misses with vs without | |
@@ -41,6 +41,13 @@ Full brief: `PROJECT_BRIEF.md`.
 - **RMF plans at Nav2's real limits** (0.8 m/s, 1.2 rad/s; v5). 0.55 m/s made robots run ahead of schedule. Vicinity stays 0.65 m: 1.2 m deadlocked (up to 1,921 failed negotiations per run).
 - **RMF bench waits for each task to finish before sending the next**, so RMF and plain Nav2 see the same order. Completion comes from RMF's websocket task states.
 - **Battery drain off until v7.**
+- **v6 order load = 1.0 order/min** (2026-12-07): 1.5/min was above the fleet's capacity (~57/h), so the queue only grew and every number measured the backlog. 20-min release window, 10-min drain, 15-min limit per order. Orders are frozen in scenario files (`dev_orders_s1..3`).
+- **v6 measures 6 robots only** (the main fleet), not 1–6 as first planned: the scaling question was answered in v4.
+- **RMF bidding window 10 s** (v6): at 2 s some bids arrived late and orders went unassigned.
+- **Localisation check pulled forward from v8 into v6** (2026-12-07): lost robots dominated the first baseline (7–17 orders done), so the baseline would have measured localisation, not allocation. The adapter scores the lidar scan against the map once a second and re-seeds AMCL when a clearly better pose is found within 3 m (6 m after repeated Nav2 failures); among near-equal fits the smallest move wins (look-alike charger row).
+- **AMCL beam skipping on** (`nav2_v6.yaml`, Nav2's default thresholds): other robots in the scan no longer drag AMCL away. Check + beam skip is the setup from v7 on.
+- **Start-up hygiene** (v6): `stop_sim.sh` SIGKILLs processes that survive SIGTERM (hung Nav2 containers keep their names and the next launch loads into them) and deletes Fast DDS shared-memory files no process has open (stale locks made new ROS processes wait forever).
+- **Harness output is always kept in full** (`<run>_harness.log`) and queues stop on a run with 0 orders done: one night's runs were lost to a harness bug whose errors the output filter hid.
 
 ## Rules
 - Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
@@ -57,4 +64,5 @@ Full brief: `PROJECT_BRIEF.md`.
 - v2: 88 % success (53/60, dev seeds 1–3); failures at rack corners (NavFn cannot plan from inside inflation after DWB stalls). Localisation error includes map error (up to 0.32 m). Controller loop sometimes ran at ~7 Hz instead of 20 Hz (CPU). The benchmark teleports the robot onto a failed goal and re-seeds AMCL, so failures don't cascade.
 - v3: final seeds, 98 % vs v2 92 %; v3 slower (paired: +4 to +13 s per goal) and avoids the 1 m east partition gap (detours to 3–4× the straight line). Possible fix later: a smaller inflation radius or a lower cost_travel_multiplier, re-checked on new seeds.
 - v4: no traffic control yet, so robots touch from 3 robots up (3 per run at N=3, 18 at N=6, 59 at N=8). 47 of the 51 goals with localisation error > 1 m had a robot-robot contact. N=1 had 3 localisation misses (Nav2 said done, truth 0.6–1.2 m off) in open areas. The teleport after a failed goal can put a robot near another one. Start-up: a Nav2 container occasionally never answers the launcher (retry fixes it).
+- v6: one run per seed with large run-to-run spread (same setup, seed 3: 7 then 14 orders done). The local check cannot fix a robot already far off (25 m on one run); whole-map search planned for v8. With both fixes, robots still wedge together in busy aisles (traffic, not localisation). Order time rises with the fixes because orders that used to time out now finish.
 - v5: RMF solves the head-on (0 contacts, 1.12 m gap vs 0.14 m) and stops robots wedging (53 vs 31 of 60 tasks), but in the 6-robot fleet robots still touch: 18.9 vs 8.5 contacts per km. Nav2 drifts ≤0.58 m off lanes (95th pct) against RMF's ~0.4 m margin; robots run early or late. Candidates: lane-keeping costmap layer (v9), Nav2 collision monitor. One run per seed, large spread (43–60 tasks done).
