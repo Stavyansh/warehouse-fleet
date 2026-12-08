@@ -18,7 +18,8 @@ fleet state (battery, status) once a second.
 
     ros2 run wh_fleet harness --ros-args -p use_sim_time:=true \
         -p scenario:=<orders.yaml> -p robots:=6 -p out:=data/logs/v6_x \
-        [-p policy:=rmf|mine] [-p fleet_config:=fleet_v7.yaml]
+        [-p policy:=rmf|mine|mine_v1|mine_v2] [-p max_active:=3] \
+        [-p fleet_config:=fleet_v7.yaml]
 """
 import asyncio
 import json
@@ -78,9 +79,13 @@ class Harness(Node):
         self.chargers = {r: v['charger'] for r, v in rmf_fleet['robots'].items()}
         battery = (BatteryParams.from_fleet_config(rmf_fleet)
                    if rmf_fleet.get('account_for_battery_drain') else None)
-        # 'mine' = my dispatcher with lookahead; 'mine_v1' = the first design
-        # (free robots only), kept to reproduce the first dev runs
-        self.policy = Policy(battery=battery, lookahead=self.policy_name != 'mine_v1')
+        # 'mine' = my dispatcher (lookahead + at most max_active robots on
+        # orders); earlier designs kept to reproduce the dev runs:
+        # 'mine_v1' = free robots only, 'mine_v2' = lookahead, no cap
+        cap = self.declare_parameter('max_active', 3).value
+        variant = {'mine_v1': {'lookahead': False}, 'mine_v2': {'lookahead': True},
+                   'mine': {'lookahead': True, 'max_active': cap}}
+        self.policy = Policy(battery=battery, **variant.get(self.policy_name, {}))
         self.fleet = {}       # robot -> latest RMF robot state (from fleet_state_update)
         self.fleet_log = []   # (t, robot, battery, status) once a second
         self.refused = set()  # request ids RMF refused

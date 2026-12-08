@@ -151,3 +151,23 @@ def test_lookahead_counts_the_current_job_against_the_battery():
     r2 = pol.agent(robots[1])
     assert not pol.can_do(robots[1], order('o1', 'e_a1'), r2[2], r2[3])
     assert pol.assign(robots, [order('o1', 'e_a1')], now=0.0) == [('o1', 'robot1')]
+
+
+def test_cap_on_robots_working_at_once():
+    robots = [robot('robot1', 'charger_1'), robot('robot2', 'charger_2'),
+              busy('robot3', 'dropoff', 'pick_1', picked=False)]
+    orders = [order('oa', 'w_a1'), order('ob', 'c_a1')]
+    assert len(Policy().assign(robots, orders, now=0.0)) == 2
+    plan = Policy(max_active=2).assign(robots, orders, now=0.0)
+    assert len(plan) == 1                       # robot3 is busy: one slot left
+    full = Policy(max_active=2).assign(robots, orders, now=0.0)
+    assert full == plan                         # same choice every round
+    robots.append(busy('robot4', 'dropoff', 'pick_1', picked=False))
+    assert Policy(max_active=2).assign(robots, orders, now=0.0) == []
+
+
+def test_cap_sends_the_cheapest_first():
+    # one slot: the order nearest a free robot goes first
+    robots = [robot('robot1', 'charger_1')]
+    near, far = order('near', 'w_a1'), order('far', 'f_3')
+    assert Policy(max_active=1).assign(robots, [far, near], now=0.0) == [('near', 'robot1')]

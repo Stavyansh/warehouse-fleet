@@ -26,6 +26,13 @@ Mine is a central dispatcher with three ideas:
    order went at once to some free robot, often one parked far away, so all
    six robots were on the move and jammed the narrow passage. Bidding (RMF)
    avoids that by queueing orders on a robot that will soon be nearby.
+5. **A cap on robots working at once** (max_active, added after the second
+   dev runs). Even with lookahead, 4-6 robots were often on orders at once
+   (RMF's bidding: 2.4-3.5 on average, at most 5), and those were the times
+   the fleet jammed at the one-robot-wide passage that nearly every order
+   crosses twice. Factories call this a work-in-process limit (CONWIP): new
+   work starts only when fewer than max_active jobs are open. Waiting orders
+   keep their age credit, so the oldest still go first.
 
 Inputs come from Open-RMF's fleet state (position, battery, status), not
 from the simulator's truth.
@@ -86,11 +93,12 @@ class Graph:
 
 class Policy:
     def __init__(self, graph=None, battery=None, speed=0.5, congest_s=30.0,
-                 age_weight=0.2, reserve_soc=0.15, lookahead=True):
+                 age_weight=0.2, reserve_soc=0.15, lookahead=True, max_active=None):
         self.g = graph or Graph()
         self.battery, self.speed = battery, speed
         self.congest_s, self.age_weight, self.reserve = congest_s, age_weight, reserve_soc
         self.lookahead = lookahead
+        self.max_active = max_active
 
     def remaining_m(self, robot):
         """Path left on a busy robot's current order (job: pickup, dropoff, picked)."""
@@ -136,6 +144,11 @@ class Policy:
         Returns [(order id, robot name)] to send now."""
         if not any(r['free'] for r in robots) or not orders:
             return []
+        slots = len(orders)
+        if self.max_active is not None:
+            slots = self.max_active - sum(1 for r in robots if r.get('job'))
+            if slots <= 0:
+                return []
         busy_zones = {}
         for r in robots:
             if not r['free'] and r.get('zone'):
@@ -148,6 +161,9 @@ class Policy:
                 if self.can_do(r, o, committed, start):
                     c[i, j] = self.cost(r, o, now, busy_zones, wait_s, start)
         rows, cols = linear_sum_assignment(c)
-        # orders matched to a busy robot wait for it (decided again next round)
-        return [(orders[j]['id'], agents[i][0]['name']) for i, j in zip(rows, cols)
-                if c[i, j] < INFEASIBLE / 2 and agents[i][0]['free']]
+        # orders matched to a busy robot wait for it (decided again next round);
+        # of the rest, the cheapest go first while there are free slots
+        send = sorted((c[i, j], orders[j]['id'], agents[i][0]['name'])
+                      for i, j in zip(rows, cols)
+                      if c[i, j] < INFEASIBLE / 2 and agents[i][0]['free'])
+        return [(oid, name) for _, oid, name in send[:slots]]

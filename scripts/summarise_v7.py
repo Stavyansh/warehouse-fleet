@@ -23,7 +23,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, 'scripts')
 from summarise_v6 import ROWS, fmt, run  # noqa: E402
 
-NAMES = {'rmf': 'RMF default (bidding)', 'mine': 'mine (lookahead)',
+NAMES = {'rmf': 'RMF default (bidding)', 'mine': 'mine (lookahead + cap 3)',
+         'minev2': 'mine, lookahead only',
          'minev1': 'mine, first design'}
 
 
