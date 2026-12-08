@@ -113,3 +113,41 @@ def test_old_orders_are_not_starved():
     near, old = order('o1', 'c_a3', t=900.0), order('o0', 'w_a3', t=0.0)
     assert pol.assign(robots, [near, old], now=1000.0) == [('o0', 'robot1')]
     assert zone('pick_2') == 'north' and zone('charger_3') == 'south'
+
+
+def busy(name, wp, pickup, picked, soc=1.0):
+    r = robot(name, wp, soc=soc, free=False, z=zone(pickup))
+    r['job'] = {'pickup': pickup, 'dropoff': 'dropoff', 'picked': picked}
+    return r
+
+
+def test_lookahead_waits_for_a_robot_about_to_free_up_nearby():
+    # robot2 is 3 m from the drop-off with its load; e_a1 is 10 m from the
+    # drop-off but 25 m from robot1's charger: better to wait for robot2
+    robots = [robot('robot1', 'charger_1'), busy('robot2', 'passage_s', 'f_3', picked=True)]
+    assert Policy().assign(robots, [order('o1', 'e_a1')], now=0.0) == []
+    # the first design (no lookahead) sends the parked robot at once
+    assert Policy(lookahead=False).assign(robots, [order('o1', 'e_a1')], now=0.0) == \
+        [('o1', 'robot1')]
+
+
+def test_lookahead_does_not_wait_for_a_robot_far_from_done():
+    # robot2 has not picked up yet (pick_1, far north): a long wait
+    robots = [robot('robot1', 'charger_1'), busy('robot2', 'dropoff', 'pick_1', picked=False)]
+    assert Policy().assign(robots, [order('o1', 'e_a1')], now=0.0) == [('o1', 'robot1')]
+
+
+def test_lookahead_splits_orders_between_now_and_soon():
+    robots = [robot('robot1', 'charger_1'), busy('robot2', 'passage_s', 'f_3', picked=True)]
+    plan = Policy().assign(robots, [order('oe', 'e_a1'), order('ow', 'w_a1')], now=0.0)
+    assert plan == [('ow', 'robot1')]       # oe waits for robot2
+
+
+def test_lookahead_counts_the_current_job_against_the_battery():
+    # robot2 would be near, but after its current order it lacks the charge
+    robots = [robot('robot1', 'charger_1'),
+              busy('robot2', 'dropoff', 'pick_1', picked=False, soc=0.17)]
+    pol = Policy(battery=P)
+    r2 = pol.agent(robots[1])
+    assert not pol.can_do(robots[1], order('o1', 'e_a1'), r2[2], r2[3])
+    assert pol.assign(robots, [order('o1', 'e_a1')], now=0.0) == [('o1', 'robot1')]

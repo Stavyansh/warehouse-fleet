@@ -44,3 +44,38 @@ def test_odd_messages_are_ignored():
                 '{"type": "fleet_state_update", "data": null}'):
         h.on_ws(raw)
     assert h.fleet == {} and h.tasks == {}
+
+
+class ViewStub(Stub):
+    robot_views = Harness.robot_views
+
+    def __init__(self):
+        super().__init__()
+        from wh_fleet.allocate import Policy
+        self.robots = ['robot1', 'robot2']
+        self.chargers = {'robot1': 'charger_1', 'robot2': 'charger_2'}
+        self.policy = Policy()
+
+
+def rs(x, y, status='working', soc=0.8):
+    return {'location': {'x': x, 'y': y}, 'status': status, 'battery': soc}
+
+
+def test_robot_views_job_and_pickup_progress():
+    h = ViewStub()
+    from wh_fleet.graph import VERTICES
+    px, py = VERTICES['e_a1'][:2]
+    orders = [{'id': 'o1', 'pickup': 'e_a1', 'dropoff': 'dropoff', 'assigned': 'robot2'}]
+    h.fleet = {'robot1': rs(8.0, 1.2, 'idle'), 'robot2': rs(px + 5, py)}
+    v = {r['name']: r for r in h.robot_views(orders)}
+    assert v['robot1']['free'] and v['robot1']['job'] is None
+    assert not v['robot2']['free']
+    assert v['robot2']['job'] == {'pickup': 'e_a1', 'dropoff': 'dropoff', 'picked': False}
+    h.fleet['robot2'] = rs(px + 0.3, py)              # reaches the pick-up
+    h.robot_views(orders)
+    h.fleet['robot2'] = rs(px + 4, py)                # and drives on
+    v = {r['name']: r for r in h.robot_views(orders)}
+    assert v['robot2']['job']['picked']               # stays picked
+    orders[0]['outcome'] = 'done'
+    v = {r['name']: r for r in h.robot_views(orders)}
+    assert v['robot2']['free'] and v['robot2']['job'] is None

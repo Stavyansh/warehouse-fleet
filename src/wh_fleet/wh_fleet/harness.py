@@ -78,7 +78,9 @@ class Harness(Node):
         self.chargers = {r: v['charger'] for r, v in rmf_fleet['robots'].items()}
         battery = (BatteryParams.from_fleet_config(rmf_fleet)
                    if rmf_fleet.get('account_for_battery_drain') else None)
-        self.policy = Policy(battery=battery)
+        # 'mine' = my dispatcher with lookahead; 'mine_v1' = the first design
+        # (free robots only), kept to reproduce the first dev runs
+        self.policy = Policy(battery=battery, lookahead=self.policy_name != 'mine_v1')
         self.fleet = {}       # robot -> latest RMF robot state (from fleet_state_update)
         self.fleet_log = []   # (t, robot, battery, status) once a second
         self.refused = set()  # request ids RMF refused
@@ -226,11 +228,21 @@ class Harness(Node):
             rs = fleet.get(r)
             if not rs or not rs.get('location'):
                 continue
+            x, y = rs['location']['x'], rs['location']['y']
             busy = active.get(r)
+            job = None
+            if busy:
+                # picked up once RMF reports the robot within 1 m of the pick-up
+                px, py = self.policy.g.xy[busy['pickup']]
+                if math.hypot(x - px, y - py) < 1.0:
+                    busy['picked'] = True
+                job = {'pickup': busy['pickup'], 'dropoff': busy['dropoff'],
+                       'picked': busy.get('picked', False)}
             free = busy is None and rs.get('status') not in ('charging', 'error', 'offline')
-            views.append({'name': r, 'x': rs['location']['x'], 'y': rs['location']['y'],
+            views.append({'name': r, 'x': x, 'y': y,
                           'soc': rs.get('battery'), 'charger': self.chargers[r],
-                          'free': free, 'zone': zone(busy['pickup']) if busy else None})
+                          'free': free, 'zone': zone(busy['pickup']) if busy else None,
+                          'job': job})
         return views
 
     def dispatch_mine(self, orders, waiting):
@@ -240,7 +252,7 @@ class Harness(Node):
         for o in orders:
             if o.get('request_id') in refused and 'outcome' not in o:
                 self.get_logger().warn(f"{o['id']} refused for {o['assigned']}, re-queued")
-                for k in ('request_id', 'assigned', 'assigned_at'):
+                for k in ('request_id', 'assigned', 'assigned_at', 'picked'):
                     o.pop(k, None)
                 o['refusals'] = o.get('refusals', 0) + 1
                 waiting.append(o)
@@ -273,7 +285,7 @@ class Harness(Node):
             while pending and pending[0]['release_s'] <= t:
                 o = pending.pop(0)
                 o['released_at'] = self.now()
-                if self.policy_name == 'mine':
+                if self.policy_name.startswith('mine'):
                     waiting.append(o)
                     continue
                 o['request_id'], msg = dispatch_request([o['pickup'], o['dropoff']],
@@ -282,7 +294,7 @@ class Harness(Node):
             if self.now() - last_fleet_log >= 1.0:
                 last_fleet_log = self.now()
                 self.record_fleet()
-            if self.policy_name == 'mine' and self.now() - last_assign >= 1.0:
+            if self.policy_name.startswith('mine') and self.now() - last_assign >= 1.0:
                 last_assign = self.now()
                 self.dispatch_mine(orders, waiting)
             open_ = []
