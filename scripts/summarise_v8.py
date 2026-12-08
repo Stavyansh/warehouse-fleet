@@ -133,7 +133,33 @@ def per_failure(base, d):
                          and f['battery'] not in ('', 'None') and float(f['battery']) >= 0.3),
                         None)
             rec['back_s'] = back - t if back else None
+        rec['alarm_t'] = fail['t'] if fail else None
         out.append(rec)
+    return out
+
+
+def other_alarms(base, d, failures):
+    """Monitor alarms no injection caused, each scored against the truth (simulated):
+    lost is real if AMCL was > 0.5 m or > 15 deg off; stuck is real if the robot
+    moved < 0.5 m in the 50 s before; battery is always real (SoC is simulated)."""
+    truth = tracks_csv(base + '_tracks.csv')
+    est = tracks_csv(base + '_amcl.csv')
+    used = {(f['robot'], f['alarm_t']) for f in failures}
+    out = []
+    for h in d.get('health', []):
+        if h['event'] != 'failed' or (h['robot'], h['t']) in used:
+            continue
+        r, t, real = h['robot'], h['t'], None
+        a, g = at(est.get(r, []), t), at(truth.get(r, []), t)
+        if h['reason'] == 'lost' and a and g:
+            dyaw = abs((a[3] - g[3] + math.pi) % (2 * math.pi) - math.pi)
+            real = math.hypot(a[1] - g[1], a[2] - g[2]) > 0.5 or dyaw > math.radians(15)
+        elif h['reason'] == 'stuck' and g:
+            span = [s for s in truth.get(r, []) if t - 50.0 <= s[0] <= t]
+            real = max(math.hypot(s[1] - g[1], s[2] - g[2]) for s in span) < 0.5
+        elif h['reason'] in ('battery', 'flat'):
+            real = True
+        out.append({'robot': r, 't': t, 'reason': h['reason'], 'real': real})
     return out
 
 
@@ -145,6 +171,7 @@ def load(prefix):
         s = run(p)
         s.update(battery_stats(p[:-5], d['robots'], d['t0'], d['t1']))
         s['failures'] = per_failure(p[:-5], d)
+        s['other_alarms'] = other_alarms(p[:-5], d, s['failures'])
         s['reassigned'] = sum(len(o.get('reassigned', [])) for o in d['orders'])
         runs[seed] = s
     return runs
@@ -209,6 +236,13 @@ def main():
                          f"reassign {secs(mean_of([f['reassign_s'] for f in fs]))} s, "
                          f"back in service {secs(mean_of([f['back_s'] for f in fs]))} s "
                          f"({sum(f['back_s'] is not None for f in fs)}/{len(fs)})")
+    lines += ['', 'Alarms no injection caused (real = the truth agrees; scored after the run):']
+    for s, r in sorted(res[on].items()):
+        al = r['other_alarms']
+        desc = ', '.join(f"{a['robot']} {a['reason']} at {a['t']:.0f} s "
+                         f"({'real' if a['real'] else 'FALSE' if a['real'] is False else '?'})"
+                         for a in al)
+        lines.append(f"  {label[on]:12s}{s:>5d}  {len(al)} alarms" + (f": {desc}" if al else ''))
     open(out_txt, 'w').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))
 
