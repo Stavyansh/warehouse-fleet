@@ -31,7 +31,9 @@ def robot_name(k):
 
 def params_for(src, x, y, yaw):
     """Copy of the Nav2 params with AMCL's initial pose at the spawn pose."""
-    d = yaml.safe_load(open(src))
+    # '<wh_nav_share>' in a param value (the v7 behaviour tree path) -> this package
+    text = open(src).read().replace('<wh_nav_share>', get_package_share_directory('wh_nav'))
+    d = yaml.safe_load(text)
     d['amcl']['ros__parameters']['initial_pose'] = {'x': x, 'y': y, 'z': 0.0, 'yaw': yaw}
     f = tempfile.NamedTemporaryFile('w', suffix='.yaml', prefix='wh_nav_', delete=False)
     yaml.safe_dump(d, f, sort_keys=False)

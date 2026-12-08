@@ -1,0 +1,2 @@
+default_tree (nav2_v6.yaml): aborted after 0 s; moved up to 0.00 m from the start; 3.80 m from the goal at the end
+backup_tree (nav2_v7.yaml): succeeded after 24 s; moved up to 3.81 m from the start; 0.26 m from the goal at the end
