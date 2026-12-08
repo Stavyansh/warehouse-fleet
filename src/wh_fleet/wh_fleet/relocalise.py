@@ -148,6 +148,43 @@ class MapMatcher:
         (bx, by, bth), s = best
         return (float(bx), float(by), math.atan2(math.sin(bth), math.cos(bth))), s
 
+    def global_search(self, beams, step=0.25, yaw_step=math.radians(5), min_clear=0.35,
+                      apart_m=1.5):
+        """Whole-map search for a robot that is lost beyond any local search (v8).
+
+        Returns (best pose, best score, runner-up score), where the runner-up
+        is the best pose at least `apart_m` from the best one. In a warehouse
+        of repeated aisles a scan can fit two places almost equally; then the
+        two scores are close and the caller should not trust the best.
+        """
+        r, a, lx = beams
+        if len(r) == 0:
+            return None, 0.0, 0.0
+        xs = self.ox + np.arange(0.0, self.w * self.res, step)
+        ys = self.oy + np.arange(0.0, self.h * self.res, step)
+        gx, gy = np.meshgrid(xs, ys)
+        gx, gy = gx.ravel(), gy.ravel()
+        keep = self.clearance(gx, gy) >= min_clear
+        gx, gy = gx[keep], gy[keep]
+        if len(gx) == 0:
+            return None, 0.0, 0.0
+        yaws = np.arange(-math.pi, math.pi, yaw_step)
+        best_xy = np.zeros(len(gx))                 # best score per position, any heading
+        best_yaw = np.zeros(len(gx))
+        for th in yaws:
+            s = self._scores(gx, gy, th, r, a, lx)
+            better = s > best_xy
+            best_xy[better], best_yaw[better] = s[better], th
+        k = int(np.argmax(best_xy))
+        far = np.hypot(gx - gx[k], gy - gy[k]) >= apart_m
+        runner = float(best_xy[far].max()) if far.any() else 0.0
+        coarse = (float(gx[k]), float(gy[k]), float(best_yaw[k]))
+        pose, s = self.search(coarse, beams, radius=step * 1.5, step=step / 2,
+                              yaw_step=yaw_step / 2, min_clear=min_clear * 0.8)
+        if s < best_xy[k]:
+            pose, s = coarse, float(best_xy[k])
+        return pose, s, runner
+
     def _scores(self, gx, gy, th, r, a, lx):
         c, s = math.cos(th), math.sin(th)
         px, py = gx + lx * c, gy + lx * s

@@ -15,6 +15,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -31,6 +32,8 @@ def generate_launch_description():
         # Starting battery per robot, comma-separated (v7; used if the fleet
         # config accounts for battery drain). Empty = all full.
         DeclareLaunchArgument('initial_soc', default_value=''),
+        # v8: failure monitor in the adapter (stuck, lost, low battery)
+        DeclareLaunchArgument('monitor', default_value='false'),
         Node(package='rmf_traffic_ros2', executable='rmf_traffic_schedule',
              name='rmf_traffic_schedule_primary', output='screen', parameters=[sim]),
         Node(package='rmf_task_ros2', executable='rmf_task_dispatcher', output='screen',
@@ -44,5 +47,7 @@ def generate_launch_description():
                                'server_uri': uri,
                                'event_log': LaunchConfiguration('event_log'),
                                'map': LaunchConfiguration('map'),
-                               'initial_soc': LaunchConfiguration('initial_soc')}]),
+                               'initial_soc': LaunchConfiguration('initial_soc'),
+                               'monitor': ParameterValue(LaunchConfiguration('monitor'),
+                                                         value_type=bool)}]),
     ])

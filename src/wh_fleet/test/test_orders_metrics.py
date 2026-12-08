@@ -56,3 +56,14 @@ def test_lost_episodes():
     assert lost_episodes(short, truth) == []
     open_end = [(t, 3.0 if t >= 80 else 0.0, 0.0, 0.0) for t in range(0, 100, 2)]
     assert lost_episodes(open_end, truth) == [(80, 98)]
+
+
+def test_failures_one_of_each_in_order_and_inside_the_window():
+    from wh_fleet.orders import make_failures
+    for seed in (1, 2, 3, 201):
+        f = make_failures(seed, 1200.0)
+        assert sorted(x['type'] for x in f) == ['battery', 'drive', 'kidnap']
+        ts = [x['t'] for x in f]
+        assert ts == sorted(ts) and ts[0] >= 240.0 and ts[-1] <= 1080.0
+        assert min(b - a for a, b in zip(ts, ts[1:])) > 0     # one per third
+    assert make_failures(1, 1200.0) == make_failures(1, 1200.0)

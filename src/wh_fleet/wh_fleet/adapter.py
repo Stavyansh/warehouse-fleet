@@ -18,7 +18,14 @@ that fits the scan, and its current RMF command sent again.
 Since v7 each robot also has a simulated battery (battery.py), driven by
 its wheel odometry speed, charged while it stands on its own charger, and
 reported to RMF as the state of charge. A flat robot stops and refuses
-commands (v8 deals with it).
+commands.
+
+Since v8 (parameter monitor:=true) a failure monitor (health.py) watches
+each robot for being stuck, lost or low on battery. It drives a stuck robot
+clear of a wall, stops a lost robot and searches the whole map for it, and
+reports failures and recoveries on /wh_fleet/health so the dispatcher can
+give the robot's order to another robot. /wh_fleet/inject is a test hook
+that sets a robot's simulated battery (a battery fault).
 
 Structure follows rmf_demos_fleet_adapter (Apache-2.0); the robot side talks to
 Nav2 directly instead of an HTTP fleet manager.
@@ -34,7 +41,7 @@ import time
 import rclpy
 import yaml
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, TwistStamped
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
 from rclpy.action import ActionClient
@@ -43,6 +50,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
+from std_msgs.msg import String
 from rclpy.time import Time
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer
@@ -53,6 +61,7 @@ from rmf_adapter import Adapter
 
 from .battery import CHARGER_RADIUS_M, Battery, BatteryParams
 from .graph import VERTICES
+from .health import RobotHealth, escape_plan
 from .relocalise import MapMatcher, verdict
 
 LEVEL = 'L1'
@@ -62,6 +71,10 @@ LOW_FOR_S = 3.0
 SEARCH_M = (3.0, 6.0)   # search radius; the wider one only when Nav2 keeps failing
 COOLDOWN_S = 10.0    # no new re-localisation this soon after the last one
 BATTERY_LOG_S = 10.0
+ESCAPE_MPS = 0.1     # v8: speed of the straight escape from a wall
+UNIQUE_SCORE = 0.75  # v8: a whole-map match is trusted only if it fits this well ...
+UNIQUE_MARGIN = 0.05 # ... and beats the best match elsewhere by this much
+NUDGE_M = 0.5        # v8: after an unclear whole-map match, move this far for a new view
 
 
 def yaw_of(q):
@@ -72,7 +85,7 @@ class Robot:
     """One AMR: its TF buffer, its Nav2 action client and the current RMF command."""
 
     def __init__(self, node, name, config, fleet_handle, log, matcher=None,
-                 battery=None, charger=None):
+                 battery=None, charger=None, monitor=False, report=None):
         self.node, self.name, self.config, self.fleet = node, name, config, fleet_handle
         self.log, self.matcher = log, matcher
         self.battery = battery          # Battery, or None = not modelled (always full)
@@ -101,6 +114,12 @@ class Robot:
         self.low_since = None       # when the scan fit first dropped below LOW_SCORE
         self.last_reloc = -1e9
         self.check_lock = threading.Lock()
+        self.last_score = None          # latest scan-to-map fit (periodic check)
+        self.health = RobotHealth(name) if monitor else None
+        self.report = report            # v8: publishes health reports for the dispatcher
+        self.hold = False               # v8: lost, so no Nav2 goals until found again
+        self.unclear = False            # v8: the last whole-map search was not clear
+        self.cmd_vel = node.create_publisher(TwistStamped, f'/{name}/cmd_vel', 10)
         node.create_subscription(LaserScan, f'/{name}/scan', self.on_scan,
                                  qos_profile_sensor_data, callback_group=group)
         self.initialpose = node.create_publisher(PoseWithCovarianceStamped,
@@ -194,6 +213,9 @@ class Robot:
         if self.battery is not None and self.battery.flat:
             self.log('refused_flat', self.name, cmd=cmd)
             return
+        if self.hold:
+            self.log('held_lost', self.name, cmd=cmd)
+            return
         goal = NavigateToPose.Goal()
         goal.pose = PoseStamped()
         goal.pose.header.frame_id = 'map'
@@ -276,6 +298,7 @@ class Robot:
                 return
             score = self.matcher.score(pose, beams)
             if reason == 'periodic':
+                self.last_score = score
                 self.log('loc', self.name, pose=[round(v, 3) for v in pose],
                          score=round(score, 3))
                 if score >= LOW_SCORE:
@@ -303,6 +326,15 @@ class Robot:
             resume = self.execution is not None and self.dest is not None
         if goal is not None:
             goal.cancel_goal_async()
+        self.seed(best)
+        self.last_reloc, self.low_since = now, None
+        self.log('relocalised', self.name, to=[round(v, 3) for v in best], resume=resume)
+        time.sleep(2.0)                          # let AMCL settle on the new pose
+        if resume:
+            self.resume()
+
+    def seed(self, best):
+        """Re-seed AMCL at `best` (x, y, yaw)."""
         msg = PoseWithCovarianceStamped()
         msg.header.frame_id = 'map'
         msg.header.stamp = self.node.get_clock().now().to_msg()
@@ -314,18 +346,110 @@ class Robot:
         cov[35] = math.radians(5) ** 2
         msg.pose.covariance = cov
         self.initialpose.publish(msg)
-        self.last_reloc, self.low_since = now, None
-        self.log('relocalised', self.name, to=[round(v, 3) for v in best], resume=resume)
-        time.sleep(2.0)                          # let AMCL settle on the new pose
-        if resume:
-            with self.lock:
-                if self.execution is None:
-                    return
-                self.cmd += 1
-                cmd = self.cmd
-                x, y, yaw = self.dest
-            self.log('resend', self.name, cmd=cmd, x=x, y=y)
-            self.send(cmd, x, y, yaw, attempt=1)
+
+    def resume(self):
+        """Send the open RMF command to Nav2 again (after a re-seed or an escape)."""
+        with self.lock:
+            if self.execution is None or self.dest is None:
+                return
+            self.cmd += 1
+            cmd = self.cmd
+            x, y, yaw = self.dest
+        self.log('resend', self.name, cmd=cmd, x=x, y=y)
+        self.send(cmd, x, y, yaw, attempt=1)
+
+    def drop_goal(self):
+        """Cancel the Nav2 goal; its result is ignored. The RMF command stays open."""
+        with self.lock:
+            self.cmd += 1
+            goal, self.goal = self.goal, None
+        if goal is not None:
+            goal.cancel_goal_async()
+
+    # --- failure monitor (v8) --------------------------------------------------
+    def health_step(self):
+        if self.health is None:
+            return
+        pose = self.pose()
+        if pose is None:
+            return
+        now = self.node.get_clock().now().nanoseconds * 1e-9
+        with self.lock:
+            commanded = self.execution is not None
+        soc = self.battery.soc if self.battery is not None else None
+        flat = self.battery.flat if self.battery is not None else False
+        for kind, detail in self.health.step(now, pose, commanded, self.last_score, soc, flat):
+            if kind in ('failed', 'recovered', 'freed'):
+                self.log(f'health_{kind}', self.name, reason=detail,
+                         pose=[round(v, 3) for v in pose])
+                if self.report is not None and kind != 'freed':
+                    self.report({'t': now, 'robot': self.name, 'event': kind,
+                                 'reason': detail})
+            if kind == 'failed' and detail == 'lost':
+                self.hold = True
+                self.drop_goal()
+            elif kind == 'recovered':
+                self.hold = False
+                threading.Thread(target=self.resume, daemon=True).start()
+            elif kind == 'escape':
+                threading.Thread(target=self.escape, daemon=True).start()
+            elif kind == 'global_search':
+                threading.Thread(target=self.global_search, daemon=True).start()
+
+    def escape(self, want=0.35, resume=True, tag='escape'):
+        """Drive straight forwards or backwards, slowly, to get clear of a wall
+        (or, while lost, to see the place from a slightly different spot)."""
+        scan = self.scan
+        if scan is None:
+            return
+        d, dist = escape_plan(scan.ranges, scan.angle_min, scan.angle_increment,
+                              self.lidar_x or 0.0, want=want)
+        self.log(tag, self.name, direction=d, dist=round(dist, 2))
+        if d == 0:
+            return
+        self.drop_goal()
+        time.sleep(0.5)
+        clock = self.node.get_clock()
+        t0 = clock.now().nanoseconds * 1e-9
+        msg = TwistStamped()
+        msg.header.frame_id = 'base_footprint'
+        while clock.now().nanoseconds * 1e-9 - t0 < dist / ESCAPE_MPS:
+            msg.header.stamp = clock.now().to_msg()
+            msg.twist.linear.x = d * ESCAPE_MPS
+            self.cmd_vel.publish(msg)
+            time.sleep(0.05)
+        msg.header.stamp = clock.now().to_msg()
+        msg.twist.linear.x = 0.0
+        self.cmd_vel.publish(msg)
+        time.sleep(1.0)
+        if resume and not self.hold:
+            self.resume()
+
+    def global_search(self):
+        """Lost: stop, then search the whole map for the pose that fits the scan."""
+        if not self.check_lock.acquire(blocking=False):
+            return
+        try:
+            self.drop_goal()
+            if self.unclear:                     # same view, same answer: move a little
+                self.escape(want=NUDGE_M, resume=False, tag='nudge')
+            time.sleep(1.0)                      # let the robot stop
+            pose, beams = self.beams()
+            if beams is None:
+                return
+            best, s, runner = self.matcher.global_search(beams)
+            unique = best is not None and s >= UNIQUE_SCORE and s - runner >= UNIQUE_MARGIN
+            self.log('global_search', self.name, pose=[round(v, 3) for v in pose],
+                     best=[round(v, 3) for v in best] if best else None,
+                     score=round(s, 3), runner_up=round(runner, 3), unique=unique)
+            self.unclear = not unique
+            if unique:
+                self.seed(best)
+                self.last_reloc = self.node.get_clock().now().nanoseconds * 1e-9
+                if self.health is not None:
+                    self.health.confirm()
+        finally:
+            self.check_lock.release()
 
     def stop(self, activity):
         with self.lock:
@@ -347,6 +471,7 @@ class FleetAdapter(Node):
         n_robots = self.declare_parameter('robots', 6).value
         server_uri = self.declare_parameter('server_uri', '').value
         self.log_path = self.declare_parameter('event_log', '').value
+        monitor = bool(self.declare_parameter('monitor', False).value)
         self.log_lock = threading.Lock()
 
         fleet_config = rmf_easy.FleetConfiguration.from_config_files(config, nav_graph)
@@ -374,6 +499,9 @@ class FleetAdapter(Node):
         map_yaml = self.declare_parameter('map', '').value
         self.matcher = MapMatcher.from_yaml(map_yaml) if map_yaml else None
         names = sorted(fleet_config.known_robots, key=lambda s: int(s[5:]))[:n_robots]
+        self.health_pub = self.create_publisher(String, '/wh_fleet/health', 50)
+        report = (lambda d: self.health_pub.publish(String(data=json.dumps(d)))) if monitor else None
+        self.create_subscription(String, '/wh_fleet/inject', self.on_inject, 10)
         self.robots = []
         for k, n in enumerate(names):
             charger = rmf_fleet['robots'][n]['charger']
@@ -382,8 +510,9 @@ class FleetAdapter(Node):
                 battery = Battery(params, soc0[k] if k < len(soc0) else 1.0)
             self.robots.append(Robot(self, n, fleet_config.get_known_robot_configuration(n),
                                      self.fleet, self.log, self.matcher, battery,
-                                     VERTICES[charger][:2]))
-        self.get_logger().info(f'fleet wh_amr with {names}')
+                                     VERTICES[charger][:2], monitor, report))
+        self.get_logger().info(f'fleet wh_amr with {names}, failure monitor '
+                               f'{"on" if monitor else "off"}')
         threading.Thread(target=self.update_loop, daemon=True).start()
         if self.matcher is not None:
             threading.Thread(target=self.monitor_loop, daemon=True).start()
@@ -395,6 +524,15 @@ class FleetAdapter(Node):
         if self.log_path:
             with self.log_lock, open(self.log_path, 'a') as f:
                 f.write(json.dumps(rec) + '\n')
+
+    def on_inject(self, msg):
+        """Test hook (v8): {"robot": "robot3", "type": "battery", "soc": 0.05}."""
+        d = json.loads(msg.data)
+        robot = next((r for r in self.robots if r.name == d.get('robot')), None)
+        if robot is None or d.get('type') != 'battery' or robot.battery is None:
+            return
+        robot.battery.soc = float(d['soc'])
+        self.log('inject_battery', robot.name, soc=robot.battery.soc)
 
     def update_loop(self):
         while rclpy.ok():
@@ -413,6 +551,10 @@ class FleetAdapter(Node):
                     r.check_localisation()
                 except Exception as e:
                     self.get_logger().error(f'{r.name} localisation check failed: {e}')
+                try:
+                    r.health_step()
+                except Exception as e:
+                    self.get_logger().error(f'{r.name} health check failed: {e}')
             time.sleep(1.0)
 
 

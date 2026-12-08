@@ -55,6 +55,7 @@ class ViewStub(Stub):
         self.robots = ['robot1', 'robot2']
         self.chargers = {'robot1': 'charger_1', 'robot2': 'charger_2'}
         self.policy = Policy()
+        self.monitor, self.unhealthy = False, {}
 
 
 def rs(x, y, status='working', soc=0.8):
@@ -79,3 +80,46 @@ def test_robot_views_job_and_pickup_progress():
     orders[0]['outcome'] = 'done'
     v = {r['name']: r for r in h.robot_views(orders)}
     assert v['robot2']['free'] and v['robot2']['job'] is None
+
+
+def test_robot_views_skips_a_failed_robot_when_the_monitor_is_on():
+    h = ViewStub()
+    h.fleet = {'robot1': rs(5.0, 5.0, 'idle'), 'robot2': rs(9.0, 5.0, 'idle')}
+    h.unhealthy = {'robot1': 'stuck'}
+    assert [v['name'] for v in h.robot_views([])] == ['robot1', 'robot2']   # monitor off
+    h.monitor = True
+    assert [v['name'] for v in h.robot_views([])] == ['robot2']
+
+
+class ReassignStub(Stub):
+    reassign = Harness.reassign
+
+    def __init__(self):
+        super().__init__()
+        self.to_reassign, self.cancelled = [], []
+
+    def cancel(self, rid):
+        self.cancelled.append(rid)
+
+    def get_logger(self):
+        import logging
+        return logging.getLogger('stub')
+
+    def now(self):
+        return 100.0
+
+
+def test_reassign_puts_the_failed_robots_order_back_first():
+    h = ReassignStub()
+    orders = [{'id': 'o1', 'assigned': 'robot1', 'assigned_at': 50.0, 'request_id': 'r1',
+               'picked': True},
+              {'id': 'o2', 'assigned': 'robot2', 'assigned_at': 60.0, 'request_id': 'r2'},
+              {'id': 'o3', 'assigned': 'robot1', 'request_id': 'r0', 'outcome': 'done'}]
+    waiting = [{'id': 'o4'}]
+    h.to_reassign = [{'robot': 'robot1', 'reason': 'stuck'}]
+    h.reassign(orders, waiting)
+    assert h.cancelled == ['r1'] and [o['id'] for o in waiting] == ['o1', 'o4']
+    o1 = orders[0]
+    assert 'assigned' not in o1 and 'request_id' not in o1 and 'picked' not in o1
+    assert o1['old_requests'] == ['r1'] and o1['reassigned'][0]['reason'] == 'stuck'
+    assert orders[1]['request_id'] == 'r2' and h.to_reassign == []

@@ -73,3 +73,14 @@ def test_charger_row_prefers_least_change():
     # along a corridor the scan fixes position only loosely; AMCL refines it
     assert math.hypot(best[0] - truth[0], best[1] - truth[1]) < 0.5
     assert angle_diff(best[2], truth[2]) < math.radians(10)
+
+
+def test_global_search_finds_a_kidnapped_robot():
+    """v8: no prior at all; the best pose must be right and clearly ahead
+    of the best pose elsewhere."""
+    for truth in [(15.0, 10.5, math.radians(30)), (3.6, 5.3, math.radians(108)),
+                  (22.7, 4.9, math.radians(119))]:
+        pose, s, runner = M.global_search(fake_scan(truth))
+        assert math.hypot(pose[0] - truth[0], pose[1] - truth[1]) < 0.3
+        assert angle_diff(pose[2], truth[2]) < math.radians(6)
+        assert s > 0.9

@@ -6,6 +6,7 @@
 #      LOC=1 turns on the adapter's localisation check (v6);
 #      FLEET=fleet_v7.yaml (orders mode fleet config: battery on, v7);
 #      POLICY=mine (orders mode: my dispatcher instead of RMF's bidding, v7).
+#      MONITOR=1 turns on the failure monitor (adapter) and order reassignment (harness), v8.
 # The starting battery per robot comes from the scenario's initial_soc.
 # A run whose harness never hears from the robots (exit 3) is started again,
 # up to 2 times.
@@ -52,6 +53,7 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
     [ "${LOC:-0}" = 1 ] && EXTRA+=("map:=$PWD/install/wh_nav/share/wh_nav/maps/warehouse.yaml")
     SOC=$(python3 -c "import yaml,sys; print(','.join(str(v) for v in (yaml.safe_load(open(sys.argv[1])) or {}).get('initial_soc', [])))" "$SCEN")
     [ -n "$SOC" ] && EXTRA+=("initial_soc:=$SOC")
+    [ "${MONITOR:-0}" = 1 ] && EXTRA+=("monitor:=true")
     # Ready once the adapter has added every robot. It can die at start if it
     # starts before RMF's traffic schedule is reachable; then restart RMF only.
     for RA in 1 2 3; do
@@ -75,9 +77,10 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
   if [ "$MODE" = orders ]; then
     timeout 5400 ros2 run wh_fleet harness --ros-args -p use_sim_time:=true \
       -p robots:="$N" -p scenario:="$SCEN" -p out:="$OUT" \
-      -p policy:="${POLICY:-rmf}" -p fleet_config:="$CFG" 2>&1 \
+      -p policy:="${POLICY:-rmf}" -p fleet_config:="$CFG" \
+      -p monitor:="$([ "${MONITOR:-0}" = 1 ] && echo true || echo false)" 2>&1 \
       | tee "${OUT}_harness.log" \
-      | grep -E "finished|refused|not started|bad websocket" | sed 's/.*\]: //'
+      | grep -E "finished|refused|not started|bad websocket|injected|cleared|re-queued" | sed 's/.*\]: //'
   else
     timeout 5400 ros2 run wh_fleet bench --ros-args -p use_sim_time:=true \
       -p mode:="$MODE" -p scenario:="$SCEN" -p out:="$OUT" 2>&1 \
