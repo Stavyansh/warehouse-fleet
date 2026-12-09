@@ -57,7 +57,7 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
     SOC=$(python3 -c "import yaml,sys; print(','.join(str(v) for v in (yaml.safe_load(open(sys.argv[1])) or {}).get('initial_soc', [])))" "$SCEN")
     [ -n "$SOC" ] && EXTRA+=("initial_soc:=$SOC")
     [ "${MONITOR:-0}" = 1 ] && EXTRA+=("monitor:=true")
-    [ -n "${GRAPH:-}" ] && EXTRA+=("nav_graph:=nav_graph_${GRAPH}.yaml")
+    [ -n "${GRAPH:-}" ] && [ "$GRAPH" != v1 ] && EXTRA+=("nav_graph:=nav_graph_${GRAPH}.yaml")
     # Ready once the adapter has added every robot. It can die at start if it
     # starts before RMF's traffic schedule is reachable; then restart RMF only.
     for RA in 1 2 3; do
