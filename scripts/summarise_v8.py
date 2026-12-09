@@ -199,11 +199,16 @@ def mean_of(vals):
 
 
 def main():
+    # Optional: two set labels and a title, to compare two monitor-on sets
+    # (e.g. old vs new lidar); then alarms are listed for both sets.
     out_txt, out_png, off, on = sys.argv[1:5]
+    custom = len(sys.argv) >= 8
     res = {p: load(p) for p in (off, on)}
-    label = {off: 'monitor off', on: 'monitor on'}
+    label = ({off: sys.argv[5], on: sys.argv[6]} if custom
+             else {off: 'monitor off', on: 'monitor on'})
+    head = sys.argv[7] if custom else 'v8: injected failures, failure monitor off vs on'
     w = 22
-    lines = ['v8: injected failures, failure monitor off vs on, my dispatcher, 6 robots '
+    lines = [f'{head}, my dispatcher, 6 robots '
              '(SIMULATED, headless)', '', 'Orders done per seed:']
     for p in (off, on):
         lines.append(f'  {label[p]:12s}' + '  '.join(
@@ -249,12 +254,13 @@ def main():
                          f"back in service {secs(mean_of([f['back_s'] for f in fs]))} s "
                          f"({sum(f['back_s'] is not None for f in fs)}/{len(fs)})")
     lines += ['', 'Alarms no injection caused (real = the truth agrees; scored after the run):']
-    for s, r in sorted(res[on].items()):
+    for p, s, r in [(p, s, r) for p in ((off, on) if custom else (on,))
+                    for s, r in sorted(res[p].items())]:
         al = r['other_alarms']
         desc = ', '.join(f"{a['robot']} {a['reason']} at {a['t']:.0f} s "
                          f"({'real' if a['real'] else 'FALSE' if a['real'] is False else '?'})"
                          for a in al)
-        lines.append(f"  {label[on]:12s}{s:>5d}  {len(al)} alarms" + (f": {desc}" if al else ''))
+        lines.append(f"  {label[p]:12s}{s:>5d}  {len(al)} alarms" + (f": {desc}" if al else ''))
     open(out_txt, 'w').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))
 
@@ -275,8 +281,14 @@ def main():
     for i, p in enumerate((off, on)):
         fs = [[f for r in res[p].values() for f in r['failures'] if f['type'] == k]
               for k in TYPES]
-        ax[1].bar([k * 3 + i for k in range(3)],
-                  [sum(f['order_outcome'] == 'done' for f in g) for g in fs], color=colors[p])
+        if custom:   # robot-robot contacts per seed
+            ax[1].bar([j * 3 + i for j in range(len(seeds))],
+                      [res[p][s]['contacts'] if s in res[p] else 0 for s in seeds],
+                      color=colors[p])
+        else:
+            ax[1].bar([k * 3 + i for k in range(3)],
+                      [sum(f['order_outcome'] == 'done' for f in g) for g in fs],
+                      color=colors[p])
         ax[2].bar([k * 3 + i for k in range(3)],
                   [mean_of([f['back_s'] for f in g]) or 0 for g in fs], color=colors[p])
     for a, title in ((ax[1], 'orders of the failed robot, finished'),
@@ -284,13 +296,17 @@ def main():
         a.set_xticks([k * 3 + 0.5 for k in range(3)])
         a.set_xticklabels([TYPE_NAME[k] for k in TYPES], fontsize=8)
         a.set_title(title, fontsize=10)
+    if custom:
+        ax[1].set_xticks([j * 3 + 0.5 for j in range(len(seeds))])
+        ax[1].set_xticklabels([f'seed {s}' for s in seeds])
+        ax[1].set_title('robot-robot contacts', fontsize=10)
     for a in ax:
         a.spines[['top', 'right']].set_visible(False)
     h, lab = ax[0].get_legend_handles_labels()
     fig.legend(h, lab, loc='upper center', ncol=len(lab), fontsize=9, frameon=False,
                bbox_to_anchor=(0.5, 0.93))
     kind = 'held-out seeds' if min(seeds) >= 100 else 'dev seeds'
-    fig.suptitle(f'v8: one drive fault, one kidnap and one battery fault per run, {kind} '
+    fig.suptitle(f'{head.split(":")[0]}: one drive fault, one kidnap and one battery fault per run, {kind} '
                  '(simulated, one run per seed)', fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.88))
     fig.savefig(out_png, dpi=120)

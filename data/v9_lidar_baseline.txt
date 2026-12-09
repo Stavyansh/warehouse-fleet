@@ -1,0 +1,83 @@
+v9 baseline: lidar at 0.30 m (v8) vs 0.20 m, monitor on, my dispatcher, 6 robots (SIMULATED, headless)
+
+Orders done per seed:
+  lidar 0.30  s201 22/22  s202 11/17  s203 16/24  s204 19/23  s205 11/13
+  lidar 0.20  s201 19/22  s202 16/17  s203 15/24  s204 17/23  s205 12/13
+
+mean [min-max] over seeds                           lidar 0.30            lidar 0.20
+orders released                                     20 [13-24]            20 [13-24]
+orders done                                         16 [11-22]            16 [12-19]
+orders per hour                               32.9 [22.0-45.5]      33.2 [30.0-38.0]
+order time, mean (s)                             494 [374-565]         449 [385-524]
+order time, 95th pct (s)                         779 [664-869]         788 [693-874]
+wait until robot starts (s)                      272 [177-357]         232 [172-317]
+robot idle share                              0.62 [0.54-0.72]      0.59 [0.54-0.65]
+distance, all robots (m)                      1553 [1232-1764]      1519 [1059-1749]
+stuck >120 s on an order                         1.4 [0.0-5.0]         0.4 [0.0-1.0]
+robot lost (AMCL >1 m off >=10 s)               3.4 [1.0-10.0]         2.4 [1.0-7.0]
+lost robot-time (min)                          10.1 [0.3-33.1]         2.0 [0.3-7.7]
+re-localisations by adapter                   32.4 [20.0-58.0]         2.0 [0.0-4.0]
+... needed (AMCL >1 m or >20 deg off)         24.8 [11.0-35.0]         1.2 [0.0-3.0]
+... new pose right (<0.5 m, <15 deg)          23.4 [13.0-42.0]         0.4 [0.0-1.0]
+re-seeded pose error (m)                      1.31 [0.66-2.68]     7.11 [0.11-11.52]
+RMF conflicts (negotiations)                  58.2 [34.0-93.0]     53.4 [32.0-113.0]
+failed negotiations                          71.4 [12.0-207.0]     96.6 [21.0-359.0]
+robot-robot contacts                          26.0 [18.0-36.0]       12.2 [9.0-15.0]
+near misses (<0.3 m)                          24.6 [13.0-42.0]      28.6 [17.0-40.0]
+real-time factor                              1.00 [0.99-1.00]      1.00 [0.99-1.00]
+orders reassigned                                5.0 [3.0-9.0]         3.0 [3.0-3.0]
+lowest battery, any robot                     0.03 [0.00-0.04]      0.01 [0.00-0.03]
+robots with a flat battery                       0.2 [0.0-1.0]         0.4 [0.0-1.0]
+
+Per injected failure (s after the injection; - = never):
+  set          seed type        robot  detect reassign       order done at   back  notes
+  lidar 0.30    201 kidnap     robot2      11       43        done     166     16  wrong re-seeds 1
+  lidar 0.30    201 battery    robot1       1        1        done     162    129  not flat
+  lidar 0.30    201 drive      robot3      40       41        done     322    304  
+  lidar 0.30    202 kidnap     robot5     299        -        done      20    867  wrong re-seeds 15
+  lidar 0.30    202 battery    robot2       1        1        done     292    176  not flat
+  lidar 0.30    202 drive      robot6      49        -timeout_queued       -    306  
+  lidar 0.30    203 kidnap     robot5       -        -        done     345    309  wrong re-seeds 5
+  lidar 0.30    203 battery    robot2       0      277        done     409    142  not flat
+  lidar 0.30    203 drive      robot6      48      120        done     277    328  
+  lidar 0.30    204 battery    robot1       0        1        done     185    143  not flat
+  lidar 0.30    204 kidnap     robot5      12      164     timeout       -     16  wrong re-seeds 0
+  lidar 0.30    204 drive      robot4       6        9     timeout       -    317  reported as lost
+  lidar 0.30    205 battery    robot2       0        1        done     498      -  went flat
+  lidar 0.30    205 drive      robot3      48       48        done     304    305  
+  lidar 0.30    205 kidnap     robot6      12       13        done     116     17  wrong re-seeds 1
+  lidar 0.20    201 kidnap     robot4      11       12        done     294     16  wrong re-seeds 0
+  lidar 0.20    201 battery    robot3       1        1        done     282      -  went flat
+  lidar 0.20    201 drive      robot5      50       50        done     427    305  
+  lidar 0.20    202 kidnap     robot3      11        -        done     251     16  wrong re-seeds 1
+  lidar 0.20    202 battery    robot6       0        1        done     150    253  not flat
+  lidar 0.20    202 drive      robot4      51       52     timeout       -    305  
+  lidar 0.20    203 kidnap     robot6      11       12        done     535     16  wrong re-seeds 0
+  lidar 0.20    203 battery    robot4       0        1        done     252    182  not flat
+  lidar 0.20    203 drive      robot2      51       52        done     422    302  
+  lidar 0.20    204 battery    robot1       1        1        done     421    250  not flat
+  lidar 0.20    204 kidnap     robot4      10       95timeout_queued       -     16  wrong re-seeds 1
+  lidar 0.20    204 drive      robot6      50        -timeout_queued       -    306  
+  lidar 0.20    205 battery    robot6       1       20        done     195      -  went flat
+  lidar 0.20    205 drive      robot1      33       34     timeout       -    305  
+  lidar 0.20    205 kidnap     robot5      11       11        done     211     17  wrong re-seeds 1
+
+Mean per failure type (over seeds; orders done = affected orders finished):
+  drive fault (stuck)   lidar 0.30   affected orders done 3/5, detect 38 s, reassign 55 s, back in service 312 s (5/5)
+  drive fault (stuck)   lidar 0.20   affected orders done 2/5, detect 47 s, reassign 47 s, back in service 305 s (5/5)
+  kidnap (lost)         lidar 0.30   affected orders done 4/5, detect 83 s, reassign 73 s, back in service 245 s (5/5)
+  kidnap (lost)         lidar 0.20   affected orders done 4/5, detect 11 s, reassign 33 s, back in service 16 s (5/5)
+  battery fault         lidar 0.30   affected orders done 5/5, detect 0 s, reassign 56 s, back in service 148 s (4/5)
+  battery fault         lidar 0.20   affected orders done 5/5, detect 1 s, reassign 5 s, back in service 228 s (3/5)
+
+Alarms no injection caused (real = the truth agrees; scored after the run):
+  lidar 0.30    201  3 alarms: robot4 lost at 595 s (real), robot4 lost at 1118 s (real), robot6 lost at 1775 s (real)
+  lidar 0.30    202  9 alarms: robot3 lost at 158 s (real), robot4 lost at 674 s (real), robot2 lost at 947 s (real), robot5 lost at 1246 s (real), robot2 lost at 1254 s (real), robot5 lost at 1331 s (real), robot6 lost at 1359 s (real), robot5 battery at 1375 s (real), robot2 lost at 1734 s (real)
+  lidar 0.30    203  2 alarms: robot6 lost at 472 s (real), robot2 lost at 843 s (real)
+  lidar 0.30    204  3 alarms: robot3 lost at 127 s (real), robot2 lost at 963 s (real), robot1 lost at 1405 s (FALSE)
+  lidar 0.30    205  8 alarms: robot3 lost at 526 s (real), robot6 lost at 527 s (real), robot6 lost at 554 s (real), robot3 lost at 564 s (real), robot1 lost at 658 s (real), robot5 lost at 658 s (real), robot6 lost at 827 s (real), robot5 lost at 1240 s (real)
+  lidar 0.20    201  0 alarms
+  lidar 0.20    202  3 alarms: robot2 lost at 1397 s (real), robot5 lost at 1401 s (real), robot2 lost at 1692 s (real)
+  lidar 0.20    203  0 alarms
+  lidar 0.20    204  0 alarms
+  lidar 0.20    205  1 alarms: robot4 lost at 1087 s (real)
