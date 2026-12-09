@@ -1,0 +1,27 @@
+# v9 FINAL (held-out) order scenario, seed 302, 1.0/min for 1200 s, start battery 0.4-1.0. Made 2026-12-09 after the v9 layer was frozen (design 1, nav2_v9.yaml, 08e0c2f).
+seed: 302
+rate_per_min: 1.0
+window_s: 1200.0
+drain_s: 600.0
+order_limit_s: 900.0
+orders:
+- {id: o001, release_s: 201.5, pickup: e_a1, dropoff: dropoff}
+- {id: o002, release_s: 240.1, pickup: w_a2, dropoff: dropoff}
+- {id: o003, release_s: 268.6, pickup: w_a2, dropoff: dropoff}
+- {id: o004, release_s: 293.5, pickup: e_a3, dropoff: dropoff}
+- {id: o005, release_s: 358.3, pickup: e_a1, dropoff: dropoff}
+- {id: o006, release_s: 419.5, pickup: e_a2, dropoff: dropoff}
+- {id: o007, release_s: 461.2, pickup: pick_1, dropoff: dropoff}
+- {id: o008, release_s: 580.2, pickup: f_3, dropoff: dropoff}
+- {id: o009, release_s: 693.7, pickup: c_a3, dropoff: dropoff}
+- {id: o010, release_s: 739.6, pickup: c_a3, dropoff: dropoff}
+- {id: o011, release_s: 826.6, pickup: w_a3, dropoff: dropoff}
+- {id: o012, release_s: 832.2, pickup: f_3, dropoff: dropoff}
+- {id: o013, release_s: 845.3, pickup: w_a3, dropoff: dropoff}
+- {id: o014, release_s: 956.6, pickup: e_a1, dropoff: dropoff}
+- {id: o015, release_s: 1016.4, pickup: w_a2, dropoff: dropoff}
+- {id: o016, release_s: 1017.9, pickup: pick_1, dropoff: dropoff}
+- {id: o017, release_s: 1133.8, pickup: c_a2, dropoff: dropoff}
+- {id: o018, release_s: 1177.8, pickup: f_2, dropoff: dropoff}
+- {id: o019, release_s: 1188.5, pickup: pick_1, dropoff: dropoff}
+initial_soc: [0.872, 0.533, 0.611, 0.899, 0.957, 0.671]
