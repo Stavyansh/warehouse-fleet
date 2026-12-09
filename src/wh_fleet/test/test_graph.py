@@ -63,3 +63,14 @@ def test_graph_connected_both_ways():
 def test_spawns_on_waypoints():
     assert len(graph.SPAWNS) >= 6
     assert len({w for w, _ in graph.SPAWNS}) == len(graph.SPAWNS)
+
+
+def test_v10q_moves_only_the_passage_ends():
+    assert set(graph.VARIANTS['v10q']) == {'passage_n', 'passage_s'}
+    lay = Layout.load(LAYOUT)
+    for name, (x, y, _) in graph.VARIANTS['v10q'].items():
+        assert x == graph.PASSAGE_X
+        # map passage is ~0.2 m east of the true one, so check 0.2 m west too
+        assert min(lay.clearance(x, y), lay.clearance(x - 0.22, y)) >= 0.6, name
+    assert graph.VARIANTS['v10q']['passage_s'][1] <= 1.0    # >= 1.5 m south of the mouth (y 2.5)
+    assert graph.VARIANTS['v10q']['passage_n'][1] >= 6.8    # >= 1.3 m north of the mouth (y 5.5)

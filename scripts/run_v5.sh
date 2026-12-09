@@ -6,6 +6,8 @@
 #      LOC=1 turns on the adapter's localisation check (v6);
 #      FLEET=fleet_v7.yaml (orders mode fleet config: battery on, v7);
 #      POLICY=mine (orders mode: my dispatcher instead of RMF's bidding, v7).
+#      GRAPH=v10q uses nav_graph_v10q.yaml (adapter) and the same variant in the
+#      dispatcher (WH_GRAPH), v10. Default: nav_graph.yaml (v1).
 #      MONITOR=1 turns on the failure monitor (adapter) and order reassignment (harness), v8.
 # The starting battery per robot comes from the scenario's initial_soc.
 # A run whose harness never hears from the robots (exit 3) is started again,
@@ -16,6 +18,7 @@ MODE=$1; N=$2; SCEN=$3; TAG=$4; shift 4
 source /opt/ros/jazzy/setup.bash
 # Keep Gazebo and ROS traffic on this machine (see v4).
 export GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+export WH_GRAPH="${GRAPH:-v1}"   # dispatcher and adapter read the same graph variant
 source install/setup.bash
 mkdir -p data/logs
 scripts/stop_sim.sh
@@ -54,6 +57,7 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
     SOC=$(python3 -c "import yaml,sys; print(','.join(str(v) for v in (yaml.safe_load(open(sys.argv[1])) or {}).get('initial_soc', [])))" "$SCEN")
     [ -n "$SOC" ] && EXTRA+=("initial_soc:=$SOC")
     [ "${MONITOR:-0}" = 1 ] && EXTRA+=("monitor:=true")
+    [ -n "${GRAPH:-}" ] && EXTRA+=("nav_graph:=nav_graph_${GRAPH}.yaml")
     # Ready once the adapter has added every robot. It can die at start if it
     # starts before RMF's traffic schedule is reachable; then restart RMF only.
     for RA in 1 2 3; do

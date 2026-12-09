@@ -27,6 +27,8 @@ def generate_launch_description():
         DeclareLaunchArgument('server_uri', default_value=''),
         DeclareLaunchArgument('event_log', default_value=''),
         DeclareLaunchArgument('fleet_config', default_value='fleet.yaml'),
+        # v10: nav graph file in wh_fleet/config (variants: see graph.py)
+        DeclareLaunchArgument('nav_graph', default_value='nav_graph.yaml'),
         # Map for the adapter's localisation check (v6); empty = check off.
         DeclareLaunchArgument('map', default_value=''),
         # Starting battery per robot, comma-separated (v7; used if the fleet
@@ -42,7 +44,8 @@ def generate_launch_description():
         Node(package='wh_fleet', executable='fleet_adapter', output='screen',
              parameters=[sim, {'config': PathJoinSubstitution(
                                    [share, 'config', LaunchConfiguration('fleet_config')]),
-                               'nav_graph': os.path.join(share, 'config', 'nav_graph.yaml'),
+                               'nav_graph': PathJoinSubstitution(
+                                   [share, 'config', LaunchConfiguration('nav_graph')]),
                                'robots': LaunchConfiguration('robots'),
                                'server_uri': uri,
                                'event_log': LaunchConfiguration('event_log'),
