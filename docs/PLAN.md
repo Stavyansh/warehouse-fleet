@@ -58,7 +58,7 @@ Full brief: `PROJECT_BRIEF.md`.
 - **v8 alarms are scored against the monitor's own pose** (adapter `loc` events), not `amcl.csv`: AMCL does not publish while a robot stands still, so its pose was up to 12 s stale and made 5 real alarms look false. A beam mask built to fix those "false" alarms (9051e86) was removed (71e8935).
 - **A lost robot keeps nudging the same way** while there is room (71e8935): alternating directions in a look-alike aisle kept it lost for 14 min.
 - **v8 frozen at `71e8935`** (2026-12-09); held-out seeds 201–205 made after it. 5 seeds, not 3, because repeat runs differ about as much as off vs on.
-- **Open for v9 (user decision): the lidar plane (0.30 m) sits above the robot bodies (0.275 m)**, so robots see each other only as their 4 cm lidar post. Proposed: lower the lidar or raise the body, then re-run the v8 baseline before the costmap layer.
+- **Lidar lowered to 0.20 m** (2026-12-09, user's decision; 54e84f9). Before, the lidar plane (0.30 m) sat above the robot bodies (0.275 m), so robots saw each other only as their 4 cm lidar post. Each robot's own body is hidden from its own lidar with Gazebo visibility flags (robot k owns bit k+1), the same as a lidar in a slot all round the body plus a self-filter. That is a simulation shortcut. The world is solid from the floor up, so the map is unchanged. The v8 monitor-on runs are repeated on seeds 201–205 as the baseline for v9.
 
 ## Rules
 - Algorithms in plain C++/Python, no ROS inside; nodes are thin wrappers.
