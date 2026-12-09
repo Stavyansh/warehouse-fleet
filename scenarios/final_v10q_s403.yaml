@@ -1,0 +1,32 @@
+# v10q FINAL (held-out) order scenario, seed 403, 1.0/min for 1200 s, start battery 0.4-1.0. Made 2026-12-10 after the passage graph change was frozen (nav_graph_v10q.yaml, 7831a4c).
+seed: 403
+rate_per_min: 1.0
+window_s: 1200.0
+drain_s: 600.0
+order_limit_s: 900.0
+orders:
+- {id: o001, release_s: 17.2, pickup: c_a1, dropoff: dropoff}
+- {id: o002, release_s: 109.3, pickup: w_a3, dropoff: dropoff}
+- {id: o003, release_s: 119.0, pickup: e_a1, dropoff: dropoff}
+- {id: o004, release_s: 200.9, pickup: c_a1, dropoff: dropoff}
+- {id: o005, release_s: 210.6, pickup: pick_2, dropoff: dropoff}
+- {id: o006, release_s: 337.8, pickup: pick_3, dropoff: dropoff}
+- {id: o007, release_s: 374.6, pickup: w_a2, dropoff: dropoff}
+- {id: o008, release_s: 411.9, pickup: c_a3, dropoff: dropoff}
+- {id: o009, release_s: 494.3, pickup: pick_1, dropoff: dropoff}
+- {id: o010, release_s: 589.0, pickup: f_2, dropoff: dropoff}
+- {id: o011, release_s: 609.6, pickup: c_a1, dropoff: dropoff}
+- {id: o012, release_s: 664.4, pickup: e_a2, dropoff: dropoff}
+- {id: o013, release_s: 689.5, pickup: e_a3, dropoff: dropoff}
+- {id: o014, release_s: 690.0, pickup: e_a1, dropoff: dropoff}
+- {id: o015, release_s: 729.5, pickup: f_3, dropoff: dropoff}
+- {id: o016, release_s: 779.3, pickup: f_2, dropoff: dropoff}
+- {id: o017, release_s: 786.0, pickup: pick_3, dropoff: dropoff}
+- {id: o018, release_s: 790.8, pickup: f_2, dropoff: dropoff}
+- {id: o019, release_s: 941.0, pickup: f_2, dropoff: dropoff}
+- {id: o020, release_s: 1017.7, pickup: e_a1, dropoff: dropoff}
+- {id: o021, release_s: 1047.0, pickup: c_a3, dropoff: dropoff}
+- {id: o022, release_s: 1109.3, pickup: c_a1, dropoff: dropoff}
+- {id: o023, release_s: 1133.6, pickup: c_a1, dropoff: dropoff}
+- {id: o024, release_s: 1172.8, pickup: pick_3, dropoff: dropoff}
+initial_soc: [0.728, 0.949, 0.572, 0.795, 0.778, 0.635]
