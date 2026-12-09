@@ -50,3 +50,9 @@ Dev notes (design 1: peak 180 -> tail 60 over 3 m, global costmap only):
 - Failed RMF negotiations rose on all 3 seeds (65 vs 24, 31 vs 14, 203 vs 20). Likely cause:
   the layer bends Nav2's paths off RMF's lanes, so RMF's timing predictions are off.
 - Design 2 (v9b): softer, peak 100 -> tail 30 over 2 m.
+
+Design 2 (v9b: peak 100 -> tail 30 over 2 m), layer on, same dev seeds (simulated, one run each):
+  orders done 20/20, 12/13, 20/20; contacts 5, 15, 3 (23 total vs 21 off, 17 design 1);
+  near misses 25, 34, 33 (92 vs 43 off, 38 design 1); failed negotiations 66, 8, 30 (104 vs 58 off, 299 design 1).
+Neither design is clearly better than no layer on dev; design 1 has the fewest contacts and near misses,
+so it is frozen (nav2_v9.yaml, 08e0c2f) and compared on held-out seeds 301-305.
