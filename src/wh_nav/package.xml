@@ -9,5 +9,6 @@
   <exec_depend>wh_world</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>wh_costmap_layer</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

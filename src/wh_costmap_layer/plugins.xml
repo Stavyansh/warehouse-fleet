@@ -1,0 +1,5 @@
+<library path="wh_costmap_layer">
+  <class type="wh_costmap_layer::RobotPathLayer" base_class_type="nav2_costmap_2d::Layer">
+    <description>Cost along the next few metres of the other robots' planned paths.</description>
+  </class>
+</library>
