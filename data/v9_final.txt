@@ -1,0 +1,47 @@
+v9: other-robot path layer off vs on, monitor on (held-out), my dispatcher, 6 robots (SIMULATED, headless)
+
+Orders done per seed:
+  layer off   s301 17/17  s302 16/19  s303 23/23  s304 18/18  s305 19/21
+  layer on    s301 17/17  s302 19/19  s303 20/23  s304 18/18  s305 19/21
+
+mean [min-max] over seeds                            layer off              layer on
+orders released                                     20 [17-23]            20 [17-23]
+orders done                                         19 [16-23]            19 [17-20]
+orders per hour                               38.7 [32.0-46.4]      37.9 [35.7-40.0]
+order time, mean (s)                             387 [291-495]         384 [303-524]
+order time, 95th pct (s)                         657 [468-807]         655 [564-845]
+wait until robot starts (s)                       157 [64-238]          153 [79-290]
+robot idle share                              0.58 [0.53-0.63]      0.57 [0.51-0.61]
+distance, all robots (m)                      1459 [1200-1637]      1423 [1346-1688]
+stuck >120 s on an order                         0.6 [0.0-1.0]         0.4 [0.0-1.0]
+robot lost (AMCL >1 m off >=10 s)                0.2 [0.0-1.0]         0.6 [0.0-3.0]
+lost robot-time (min)                            0.2 [0.0-0.9]         0.4 [0.0-2.1]
+re-localisations by adapter                      0.6 [0.0-3.0]         0.8 [0.0-2.0]
+... needed (AMCL >1 m or >20 deg off)            0.4 [0.0-2.0]         0.8 [0.0-2.0]
+... new pose right (<0.5 m, <15 deg)             0.4 [0.0-2.0]         0.6 [0.0-1.0]
+re-seeded pose error (m)                                  1.09      0.50 [0.08-1.32]
+RMF conflicts (negotiations)                  34.8 [17.0-63.0]      32.6 [18.0-67.0]
+failed negotiations                           39.2 [6.0-136.0]      34.2 [5.0-116.0]
+robot-robot contacts                            7.8 [2.0-12.0]        7.4 [3.0-16.0]
+near misses (<0.3 m)                           16.2 [7.0-22.0]      13.0 [10.0-19.0]
+real-time factor                              0.99 [0.94-1.00]      1.00 [0.99-1.00]
+orders reassigned                                0.4 [0.0-1.0]         0.0 [0.0-0.0]
+lowest battery, any robot                     0.34 [0.18-0.52]      0.39 [0.26-0.52]
+robots with a flat battery                       0.0 [0.0-0.0]         0.0 [0.0-0.0]
+
+Per injected failure (s after the injection; - = never):
+  set          seed type        robot  detect reassign       order done at   back  notes
+
+Mean per failure type (over seeds; orders done = affected orders finished):
+
+Alarms no injection caused (real = the truth agrees; scored after the run):
+  layer off     301  0 alarms
+  layer off     302  1 alarms: robot2 lost at 896 s (real)
+  layer off     303  0 alarms
+  layer off     304  1 alarms: robot2 lost at 1157 s (FALSE)
+  layer off     305  0 alarms
+  layer on      301  0 alarms
+  layer on      302  0 alarms
+  layer on      303  0 alarms
+  layer on      304  0 alarms
+  layer on      305  0 alarms

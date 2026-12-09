@@ -296,18 +296,29 @@ def main():
         a.set_xticks([k * 3 + 0.5 for k in range(3)])
         a.set_xticklabels([TYPE_NAME[k] for k in TYPES], fontsize=8)
         a.set_title(title, fontsize=10)
+    injected = any(r['failures'] for p in (off, on) for r in res[p].values())
     if custom:
         ax[1].set_xticks([j * 3 + 0.5 for j in range(len(seeds))])
         ax[1].set_xticklabels([f'seed {s}' for s in seeds])
         ax[1].set_title('robot-robot contacts', fontsize=10)
+    if custom and not injected:   # no failures to show: near misses per seed instead
+        ax[2].clear()
+        for i, p in enumerate((off, on)):
+            ax[2].bar([j * 3 + i for j in range(len(seeds))],
+                      [res[p][s]['near_misses'] if s in res[p] else 0 for s in seeds],
+                      color=colors[p])
+        ax[2].set_xticks([j * 3 + 0.5 for j in range(len(seeds))])
+        ax[2].set_xticklabels([f'seed {s}' for s in seeds])
+        ax[2].set_title('near misses (< 0.3 m)', fontsize=10)
     for a in ax:
         a.spines[['top', 'right']].set_visible(False)
     h, lab = ax[0].get_legend_handles_labels()
     fig.legend(h, lab, loc='upper center', ncol=len(lab), fontsize=9, frameon=False,
                bbox_to_anchor=(0.5, 0.93))
     kind = 'held-out seeds' if min(seeds) >= 100 else 'dev seeds'
-    fig.suptitle(f'{head.split(":")[0]}: one drive fault, one kidnap and one battery fault per run, {kind} '
-                 '(simulated, one run per seed)', fontsize=11)
+    what = ('one drive fault, one kidnap and one battery fault per run' if injected
+            else 'no injected failures')
+    fig.suptitle(f'{head.split(":")[0]}: {what}, {kind} (simulated, one run per seed)', fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.88))
     fig.savefig(out_png, dpi=120)
 
