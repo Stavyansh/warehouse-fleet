@@ -1,0 +1,78 @@
+v8: injected failures, failure monitor off vs on, my dispatcher, 6 robots (SIMULATED, headless)
+
+Orders done per seed:
+  monitor off s201 9/22  s202 5/17  s203 13/24  s204 9/23  s205 13/13
+  monitor on  s201 22/22  s202 11/17  s203 16/24  s204 19/23  s205 11/13
+
+mean [min-max] over seeds                          monitor off            monitor on
+orders released                                     20 [13-24]            20 [13-24]
+orders done                                          10 [5-13]            16 [11-22]
+orders per hour                               20.9 [10.0-32.5]      32.9 [22.0-45.5]
+order time, mean (s)                             319 [183-424]         494 [374-565]
+order time, 95th pct (s)                         590 [268-845]         779 [664-869]
+wait until robot starts (s)                         87 [1-198]         272 [177-357]
+robot idle share                              0.55 [0.52-0.62]      0.62 [0.54-0.72]
+distance, all robots (m)                       1124 [890-1503]      1553 [1232-1764]
+stuck >120 s on an order                        9.8 [2.0-17.0]         1.4 [0.0-5.0]
+robot lost (AMCL >1 m off >=10 s)               4.8 [2.0-11.0]        3.4 [1.0-10.0]
+lost robot-time (min)                          26.3 [6.9-46.8]       10.1 [0.3-33.1]
+re-localisations by adapter                   20.8 [15.0-29.0]      32.4 [20.0-58.0]
+... needed (AMCL >1 m or >20 deg off)         20.2 [14.0-29.0]      24.8 [11.0-35.0]
+... new pose right (<0.5 m, <15 deg)           11.6 [4.0-19.0]      23.4 [13.0-42.0]
+re-seeded pose error (m)                      5.02 [1.86-9.39]      1.31 [0.66-2.68]
+RMF conflicts (negotiations)                  29.2 [16.0-55.0]      58.2 [34.0-93.0]
+failed negotiations                            18.8 [0.0-57.0]     71.4 [12.0-207.0]
+robot-robot contacts                           25.8 [6.0-44.0]      26.0 [18.0-36.0]
+near misses (<0.3 m)                           27.4 [8.0-51.0]      24.6 [13.0-42.0]
+real-time factor                              1.00 [0.99-1.00]      1.00 [0.99-1.00]
+orders reassigned                                0.0 [0.0-0.0]         5.0 [3.0-9.0]
+lowest battery, any robot                     0.01 [0.00-0.03]      0.03 [0.00-0.04]
+robots with a flat battery                       0.8 [0.0-1.0]         0.2 [0.0-1.0]
+
+Per injected failure (s after the injection; - = never):
+  set          seed type        robot  detect reassign       order done at   back  notes
+  monitor off   201 kidnap     robot4       -        -        done     174      -  wrong re-seeds 7
+  monitor off   201 battery    robot1       -        -     timeout       -      -  went flat
+  monitor off   201 drive      robot2       -        -     timeout       -    741  
+  monitor off   202 kidnap     robot5       -        -        done      16      -  wrong re-seeds 2
+  monitor off   202 battery    robot3       -        -     timeout       -      -  went flat
+  monitor off   202 drive      robot2       -        -        None       -    379  
+  monitor off   203 kidnap     robot5       -        -        done     656    407  wrong re-seeds 4
+  monitor off   203 battery    robot6       -        -        done      35      -  went flat
+  monitor off   203 drive      robot3       -        -     timeout       -    445  
+  monitor off   204 battery    robot3       -        -        done     104      -  went flat
+  monitor off   204 kidnap     robot2       -        -     timeout       -    207  wrong re-seeds 3
+  monitor off   204 drive      robot5       -        -     timeout       -    313  
+  monitor off   205 battery    robot2       -        -        done       0    158  not flat
+  monitor off   205 drive      robot1       -        -        done     474    352  
+  monitor off   205 kidnap     robot6       -        -        done     451    403  wrong re-seeds 10
+  monitor on    201 kidnap     robot2      11       43        done     166     16  wrong re-seeds 1
+  monitor on    201 battery    robot1       1        1        done     162    129  not flat
+  monitor on    201 drive      robot3      40       41        done     322    304  
+  monitor on    202 kidnap     robot5     299        -        done      20    867  wrong re-seeds 15
+  monitor on    202 battery    robot2       1        1        done     292    176  not flat
+  monitor on    202 drive      robot6      49        -timeout_queued       -    306  
+  monitor on    203 kidnap     robot5       -        -        done     345    309  wrong re-seeds 5
+  monitor on    203 battery    robot2       0      277        done     409    142  not flat
+  monitor on    203 drive      robot6      48      120        done     277    328  
+  monitor on    204 battery    robot1       0        1        done     185    143  not flat
+  monitor on    204 kidnap     robot5      12      164     timeout       -     16  wrong re-seeds 0
+  monitor on    204 drive      robot4       6        9     timeout       -    317  reported as lost
+  monitor on    205 battery    robot2       0        1        done     498      -  went flat
+  monitor on    205 drive      robot3      48       48        done     304    305  
+  monitor on    205 kidnap     robot6      12       13        done     116     17  wrong re-seeds 1
+
+Mean per failure type (over seeds; orders done = affected orders finished):
+  drive fault (stuck)   monitor off  affected orders done 1/5, detect - s, reassign - s, back in service 446 s (5/5)
+  drive fault (stuck)   monitor on   affected orders done 3/5, detect 38 s, reassign 55 s, back in service 312 s (5/5)
+  kidnap (lost)         monitor off  affected orders done 4/5, detect - s, reassign - s, back in service 339 s (3/5)
+  kidnap (lost)         monitor on   affected orders done 4/5, detect 83 s, reassign 73 s, back in service 245 s (5/5)
+  battery fault         monitor off  affected orders done 3/5, detect - s, reassign - s, back in service 158 s (1/5)
+  battery fault         monitor on   affected orders done 5/5, detect 0 s, reassign 56 s, back in service 148 s (4/5)
+
+Alarms no injection caused (real = the truth agrees; scored after the run):
+  monitor on    201  3 alarms: robot4 lost at 595 s (real), robot4 lost at 1118 s (real), robot6 lost at 1775 s (real)
+  monitor on    202  9 alarms: robot3 lost at 158 s (real), robot4 lost at 674 s (real), robot2 lost at 947 s (real), robot5 lost at 1246 s (real), robot2 lost at 1254 s (real), robot5 lost at 1331 s (real), robot6 lost at 1359 s (real), robot5 battery at 1375 s (real), robot2 lost at 1734 s (real)
+  monitor on    203  2 alarms: robot6 lost at 472 s (real), robot2 lost at 843 s (real)
+  monitor on    204  3 alarms: robot3 lost at 127 s (real), robot2 lost at 963 s (real), robot1 lost at 1405 s (FALSE)
+  monitor on    205  8 alarms: robot3 lost at 526 s (real), robot6 lost at 527 s (real), robot6 lost at 554 s (real), robot3 lost at 564 s (real), robot1 lost at 658 s (real), robot5 lost at 658 s (real), robot6 lost at 827 s (real), robot5 lost at 1240 s (real)
