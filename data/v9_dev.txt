@@ -1,0 +1,52 @@
+v9 dev: other-robot path layer off vs on, monitor on, my dispatcher, 6 robots (SIMULATED, headless)
+
+Orders done per seed:
+  layer off   s1 19/20  s2 13/13  s3 20/20
+  layer on    s1 20/20  s2 13/13  s3 19/20
+
+mean [min-max] over seeds                            layer off              layer on
+orders released                                     18 [13-20]            18 [13-20]
+orders done                                         17 [13-20]            17 [13-20]
+orders per hour                               37.9 [34.4-41.2]      37.4 [32.0-42.1]
+order time, mean (s)                             388 [369-401]         393 [352-440]
+order time, 95th pct (s)                         634 [613-663]         661 [566-769]
+wait until robot starts (s)                      148 [120-169]         150 [123-171]
+robot idle share                              0.57 [0.56-0.60]      0.57 [0.55-0.60]
+distance, all robots (m)                      1397 [1200-1595]      1290 [1017-1429]
+stuck >120 s on an order                         0.0 [0.0-0.0]         0.7 [0.0-2.0]
+robot lost (AMCL >1 m off >=10 s)                0.0 [0.0-0.0]         0.0 [0.0-0.0]
+lost robot-time (min)                            0.0 [0.0-0.0]         0.0 [0.0-0.0]
+re-localisations by adapter                      0.3 [0.0-1.0]         0.3 [0.0-1.0]
+... needed (AMCL >1 m or >20 deg off)            0.0 [0.0-0.0]         0.0 [0.0-0.0]
+... new pose right (<0.5 m, <15 deg)             0.3 [0.0-1.0]         0.3 [0.0-1.0]
+re-seeded pose error (m)                                  0.19                  0.32
+RMF conflicts (negotiations)                  32.7 [22.0-43.0]      50.0 [28.0-80.0]
+failed negotiations                           19.3 [14.0-24.0]     99.7 [31.0-203.0]
+robot-robot contacts                             7.0 [3.0-9.0]         5.7 [4.0-9.0]
+near misses (<0.3 m)                          14.3 [11.0-18.0]       12.7 [9.0-17.0]
+real-time factor                              1.00 [0.99-1.00]      1.00 [1.00-1.00]
+orders reassigned                                0.7 [0.0-2.0]         0.3 [0.0-1.0]
+lowest battery, any robot                     0.29 [0.10-0.62]      0.44 [0.32-0.57]
+robots with a flat battery                       0.0 [0.0-0.0]         0.0 [0.0-0.0]
+
+Per injected failure (s after the injection; - = never):
+  set          seed type        robot  detect reassign       order done at   back  notes
+
+Mean per failure type (over seeds; orders done = affected orders finished):
+
+Alarms no injection caused (real = the truth agrees; scored after the run):
+  layer off       1  2 alarms: robot2 lost at 199 s (real), robot5 lost at 343 s (FALSE)
+  layer off       2  0 alarms
+  layer off       3  0 alarms
+  layer on        1  1 alarms: robot1 lost at 1337 s (real)
+  layer on        2  0 alarms
+  layer on        3  0 alarms
+
+Dev notes (design 1: peak 180 -> tail 60 over 3 m, global costmap only):
+- Contacts 5.7 vs 7.0 per run, near misses 12.7 vs 14.3: inside the run-to-run spread (seed 2: 9 vs 3).
+- Nearly every contact, with or without the layer, is at the ends of the 1 m narrow passage
+  (waypoint passage_s at (24.72, 1.5) and passage_n at (24.72, 6.3)), where robots queue.
+  A queued robot has no active plan, so the layer has nothing to mark there; the lidar sees it.
+- Failed RMF negotiations rose on all 3 seeds (65 vs 24, 31 vs 14, 203 vs 20). Likely cause:
+  the layer bends Nav2's paths off RMF's lanes, so RMF's timing predictions are off.
+- Design 2 (v9b): softer, peak 100 -> tail 30 over 2 m.
