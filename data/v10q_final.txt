@@ -1,0 +1,47 @@
+passage fix: old vs moved passage ends, monitor on (held-out), my dispatcher, 6 robots (SIMULATED, headless)
+
+Orders done per seed:
+  old graph   s401 17/17  s402 19/22  s403 16/24  s404 24/24  s405 16/16
+  v10q graph  s401 17/17  s402 15/22  s403 20/24  s404 18/24  s405 16/16
+
+mean [min-max] over seeds                            old graph            v10q graph
+orders released                                     21 [16-24]            21 [16-24]
+orders done                                         18 [16-24]            17 [15-20]
+orders per hour                               39.5 [32.0-48.7]      36.3 [30.0-40.0]
+order time, mean (s)                             437 [264-568]         430 [301-570]
+order time, 95th pct (s)                         721 [414-897]         683 [525-843]
+wait until robot starts (s)                       213 [72-342]          207 [95-332]
+robot idle share                              0.57 [0.53-0.63]      0.57 [0.53-0.65]
+distance, all robots (m)                      1426 [1218-1655]      1505 [1122-1849]
+stuck >120 s on an order                         0.4 [0.0-1.0]         0.2 [0.0-1.0]
+robot lost (AMCL >1 m off >=10 s)                0.0 [0.0-0.0]         0.2 [0.0-1.0]
+lost robot-time (min)                            0.0 [0.0-0.0]         0.1 [0.0-0.6]
+re-localisations by adapter                      0.0 [0.0-0.0]         1.2 [0.0-3.0]
+... needed (AMCL >1 m or >20 deg off)            0.0 [0.0-0.0]         0.6 [0.0-2.0]
+... new pose right (<0.5 m, <15 deg)             0.0 [0.0-0.0]         0.6 [0.0-1.0]
+re-seeded pose error (m)                                   n/a      0.80 [0.21-1.90]
+RMF conflicts (negotiations)                  31.2 [21.0-43.0]      36.8 [22.0-48.0]
+failed negotiations                           29.8 [10.0-40.0]       25.6 [0.0-44.0]
+robot-robot contacts                            5.0 [2.0-14.0]        6.4 [2.0-14.0]
+near misses (<0.3 m)                           13.0 [9.0-22.0]       18.2 [7.0-36.0]
+real-time factor                              1.00 [1.00-1.00]      1.00 [0.99-1.00]
+orders reassigned                                0.2 [0.0-1.0]         1.0 [0.0-4.0]
+lowest battery, any robot                     0.46 [0.39-0.56]      0.41 [0.32-0.50]
+robots with a flat battery                       0.0 [0.0-0.0]         0.0 [0.0-0.0]
+
+Per injected failure (s after the injection; - = never):
+  set          seed type        robot  detect reassign       order done at   back  notes
+
+Mean per failure type (over seeds; orders done = affected orders finished):
+
+Alarms no injection caused (real = the truth agrees; scored after the run):
+  old graph     401  0 alarms
+  old graph     402  1 alarms: robot4 lost at 1423 s (FALSE)
+  old graph     403  0 alarms
+  old graph     404  0 alarms
+  old graph     405  0 alarms
+  v10q graph    401  1 alarms: robot6 lost at 1657 s (real)
+  v10q graph    402  0 alarms
+  v10q graph    403  0 alarms
+  v10q graph    404  4 alarms: robot5 lost at 159 s (real), robot2 lost at 190 s (FALSE), robot1 lost at 217 s (real), robot3 lost at 1348 s (real)
+  v10q graph    405  1 alarms: robot3 stuck at 1380 s (real)
