@@ -105,3 +105,27 @@ def test_person_waits_for_robot_then_gives_up():
 def test_person_sdf_has_plugins():
     s = pw.person_sdf('person_1')
     assert 'VelocityControl' in s and 'OdometryPublisher' in s and 'person_1' in s
+
+
+def test_blocked_waypoint_avoided_after_giving_up():
+    wk = pw.Walker('c_a2', 1)
+    wk.state, wk.timer = 'dwell', 0.0
+    x, y = VERTICES['c_a2'][:2]
+    wk.step(0.1, x, y, 0.0, [])
+    blocked = wk.nearest_vertex(*wk.points[0])
+    tx, ty = wk.points[0]
+    yaw = math.atan2(ty - y, tx - x)
+    robot = (x + 0.8 * math.cos(yaw), y + 0.8 * math.sin(yaw))
+    for _ in range(int(pw.GIVE_UP_S / 0.1) + 3):
+        wk.step(0.1, x, y, yaw, [robot])
+    assert wk.give_ups == 1
+    assert wk.goal != blocked
+    assert blocked not in [wk.nearest_vertex(px, py) for px, py in wk.points]
+
+
+def test_shortest_path_respects_avoid():
+    adj = pw.walk_graph()
+    p = pw.shortest_path(adj, 'w_a2', 'e_a2')
+    assert 'c_a2' in p
+    q = pw.shortest_path(adj, 'w_a2', 'e_a2', avoid={'c_a2'})
+    assert q and 'c_a2' not in q

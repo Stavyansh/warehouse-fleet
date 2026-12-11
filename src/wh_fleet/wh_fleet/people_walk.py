@@ -8,8 +8,12 @@ they stand for 2-10 s, then pick a new goal at random (seeded).
 People give way: a person stops while a robot's centre is within `YIELD_DIST`
 m and inside a +-`YIELD_HALF_ANGLE` cone in front of them. A person who has
 waited `GIVE_UP_S` s turns round and walks to a new goal instead, so a person
-and a robot never wait for each other for ever. People do not react to each
-other.
+and a robot never wait for each other for ever. The waypoint they were walking
+to is then avoided (as a goal and on the way) for `AVOID_S` s, as a person
+would keep away from a spot blocked by robots. Without this, people who gave
+way to robots queueing at the narrow passage kept turning back into the same
+spot: on one dev run half of the 10 people were piled up there for half the
+run. People do not react to each other.
 """
 import heapq
 import math
@@ -26,6 +30,7 @@ YIELD_DIST = 1.2         # m, robot centre to person centre
 YIELD_HALF_ANGLE = math.radians(50)
 GIVE_UP_S = 8.0
 DWELL_S = (2.0, 10.0)
+AVOID_S = 120.0
 
 
 def walk_vertices():
@@ -45,7 +50,8 @@ def walk_graph():
     return adj
 
 
-def shortest_path(adj, start, goal):
+def shortest_path(adj, start, goal, avoid=()):
+    """Vertex path start -> goal, not through `avoid` (None if there is none)."""
     dist, prev, q = {start: 0.0}, {}, [(0.0, start)]
     while q:
         d, n = heapq.heappop(q)
@@ -54,9 +60,13 @@ def shortest_path(adj, start, goal):
         if d > dist[n]:
             continue
         for m, w in adj[n]:
+            if m in avoid and m != goal:
+                continue
             if d + w < dist.get(m, math.inf):
                 dist[m], prev[m] = d + w, n
                 heapq.heappush(q, (d + w, m))
+    if goal not in dist:
+        return None
     path = [goal]
     while path[-1] != start:
         path.append(prev[path[-1]])
@@ -108,16 +118,27 @@ class Walker:
         self.timer = self.rng.uniform(*DWELL_S)
         self.yields = 0          # times this person stopped for a robot
         self.give_ups = 0
+        self.t = 0.0
+        self.avoid = {}          # vertex -> time until which it is avoided
 
     def new_goal(self, back_to_vertex=False):
-        options = [n for n in self.adj if n != self.at]
-        self.goal = self.rng.choice(options)
-        self.points = offset_points(shortest_path(self.adj, self.at, self.goal))
+        avoid = {v for v, until in self.avoid.items() if until > self.t}
+        options = [n for n in self.adj if n != self.at and n not in avoid]
+        path = None
+        while options and path is None:
+            self.goal = self.rng.choice(options)
+            path = shortest_path(self.adj, self.at, self.goal, avoid)
+            options.remove(self.goal)
+        if path is None:             # boxed in: ignore what is avoided
+            self.goal = self.rng.choice([n for n in self.adj if n != self.at])
+            path = shortest_path(self.adj, self.at, self.goal)
+        self.points = offset_points(path)
         if back_to_vertex:      # mid-lane: return to the lane's vertex first
             self.points.insert(0, tuple(VERTICES[self.at][:2]))
         self.state = 'walk'
 
     def step(self, dt, x, y, yaw, robots):
+        self.t += dt
         if self.state == 'dwell':
             self.timer -= dt
             if self.timer <= 0:
@@ -129,7 +150,10 @@ class Walker:
                 self.state = 'walk'
             elif self.timer >= GIVE_UP_S:
                 self.give_ups += 1
+                if self.points:          # the vertex they were heading for
+                    self.avoid[self.nearest_vertex(*self.points[0])] = self.t + AVOID_S
                 self.at = self.nearest_vertex(x, y)
+                self.avoid.pop(self.at, None)
                 self.new_goal(back_to_vertex=True)
                 return 0.0, 0.0
             else:
