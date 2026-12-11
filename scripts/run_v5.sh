@@ -8,6 +8,8 @@
 #      POLICY=mine (orders mode: my dispatcher instead of RMF's bidding, v7).
 #      GRAPH=v10q uses nav_graph_v10q.yaml (adapter) and the same variant in the
 #      dispatcher (WH_GRAPH), v10. Default: nav_graph.yaml (v1).
+#      PEOPLE=<n> adds n people walking in the rack area (v10; seed = the
+#      scenario's seed, or PEOPLE_SEED). Default 0.
 #      MONITOR=1 turns on the failure monitor (adapter) and order reassignment (harness), v8.
 # The starting battery per robot comes from the scenario's initial_soc.
 # A run whose harness never hears from the robots (exit 3) is started again,
@@ -78,6 +80,15 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
       kill -INT -- -"$RMF" 2>/dev/null; sleep 3; kill -9 -- -"$RMF" 2>/dev/null; sleep 2
     done
   fi
+  PPL=""
+  if [ "${PEOPLE:-0}" -gt 0 ]; then
+    PSEED=${PEOPLE_SEED:-$(python3 -c "import yaml,sys; print((yaml.safe_load(open(sys.argv[1])) or {}).get('seed', 1))" "$SCEN")}
+    setsid ros2 launch wh_fleet people.launch.py count:="$PEOPLE" seed:="$PSEED" robots:="$N" \
+      out:="$PWD/$OUT" > "${OUT}_people.log" 2>&1 &
+    PPL=$!
+    sleep $((PEOPLE + 6))
+    echo "   people: $PEOPLE (seed $PSEED), spawned $(grep -c 'Entity creation successful' "${OUT}_people.log")"
+  fi
   if [ "$MODE" = orders ]; then
     timeout 5400 ros2 run wh_fleet harness --ros-args -p use_sim_time:=true \
       -p robots:="$N" -p scenario:="$SCEN" -p out:="$OUT" \
@@ -91,6 +102,7 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
       | grep -E "round [0-9]+/|finished|refused" | sed 's/.*\]: //'
   fi
   local HS=${PIPESTATUS[0]}
+  [ -n "$PPL" ] && { kill -INT -- -"$PPL" 2>/dev/null; sleep 3; kill -9 -- -"$PPL" 2>/dev/null; }
   [ -n "$RMF" ] && { kill -INT -- -"$RMF" 2>/dev/null; sleep 3; kill -9 -- -"$RMF" 2>/dev/null; }
   kill -INT -- -"$SIM" 2>/dev/null; sleep 8; kill -9 -- -"$SIM" 2>/dev/null
   kill "$RES"; wait "$RES" 2>/dev/null

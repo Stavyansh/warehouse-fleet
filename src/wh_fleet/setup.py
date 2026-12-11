@@ -22,5 +22,6 @@ setup(
                                       'dispatch = wh_fleet.tasks:main',
                                       'bench = wh_fleet.bench:main',
                                       'make_orders = wh_fleet.orders:main',
-                                      'harness = wh_fleet.harness:main']},
+                                      'harness = wh_fleet.harness:main',
+                                      'people = wh_fleet.people:main']},
 )
