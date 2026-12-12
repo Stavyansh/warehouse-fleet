@@ -1,0 +1,44 @@
+v10 dev: 0, 5, 10 people, nav2_v7, monitor on (SIMULATED, headless)
+
+Orders done per seed:
+  0 people    s1 19/20  s2 13/13  s3 20/20
+  5 people    s1 18/20  s2 13/13  s3 8/20
+  10 people   s1 18/20  s2 6/13  s3 11/20
+
+mean [min-max] over seeds                           0 people            5 people           10 people
+orders done                                 17.3 [13.0-20.0]     13.0 [8.0-18.0]     11.7 [6.0-18.0]
+orders per hour                             37.9 [34.4-41.2]    30.2 [16.0-38.5]    23.7 [13.0-36.0]
+order time, mean (s)                           388 [369-401]       323 [263-397]       368 [298-480]
+stuck >120 s on an order                       0.0 [0.0-0.0]       0.7 [0.0-1.0]       1.3 [0.0-3.0]
+robot lost (AMCL >1 m off >=10 s)              0.0 [0.0-0.0]       1.7 [0.0-5.0]       5.0 [2.0-8.0]
+robot-robot contacts                           7.0 [3.0-9.0]       3.0 [0.0-8.0]       5.3 [2.0-9.0]
+robot-robot near misses (<0.3 m)            14.3 [11.0-18.0]     25.7 [1.0-58.0]     22.0 [8.0-30.0]
+robot-person encounters (<1 m)                 0.0 [0.0-0.0]   91.0 [43.0-142.0] 216.0 [196.0-236.0]
+closest approach, median (m)                             n/a    0.50 [0.38-0.68]    0.38 [0.27-0.44]
+closest approach, smallest (m)                           n/a -0.06 [-0.06--0.05] -0.06 [-0.06--0.06]
+robot-person near misses (<0.3 m)              0.0 [0.0-0.0]    50.3 [13.0-82.0] 152.3 [118.0-212.0]
+robot-person contacts                          0.0 [0.0-0.0]      7.7 [5.0-12.0]    25.7 [15.0-35.0]
+people stopping for a robot                    0.0 [0.0-0.0] 523.7 [123.0-893.0]1520.7 [1281.0-1713.0]
+people turning back after 8 s                  0.0 [0.0-0.0]  293.0 [15.0-698.0]658.0 [338.0-1063.0]
+
+An encounter is one spell with a robot within 1 m of a person (outline to body);
+its closest approach is the smallest gap in it. Truth poses, scoring only.
+
+Dev notes (2026-12-12, simulated, dev_v7 seeds 1-3, one run each; 0 people = the v9doff runs, same setup):
+- People model 2 (people avoid a blocked waypoint for 120 s after giving way). Model 1 runs (v10d*)
+  are not used: on seed 2 with 10 people, 5+ of them piled up where robots queue for the narrow
+  passage for 49 % of the run.
+- Orders done fall with people: 52 -> 39 -> 35 of 53. Seeds differ a lot (seed 3: 20 -> 8 -> 11).
+- The main cause is the v8 failure monitor's lost check, not collisions. Its scan-fit score counts
+  beams that hit a person as misfits, so robots near people are declared lost. With 5 people on
+  seed 3: 13 lost alarms, 10 of them false. Over the 6 runs with people: 44 lost alarms, 23 of them false.
+  A failed robot is pulled out of service and its order goes to another robot, so orders start
+  late and time out (900 s limit).
+- Real lost episodes rise too (AMCL >1 m off >=10 s: 0 -> 1.7 -> 5 per run). None followed a
+  contact; a person within ~0.1-0.4 m blocks a large slice of the lidar.
+- Contacts with people: 7.7 (5 people) and 25.7 (10 people) per run. With 5 people on seed 1, 7 of 9
+  were the robot's rear corner clipping a person it had just passed at the lane side (people keep
+  0.35 m right of lane centre; robot half-width + person radius = 0.53 m).
+- Candidates: (a) a monitor scan-fit score that ignores beams ending short of the mapped wall
+  (something unmapped in front) and only counts beams that pass through mapped walls as misfits;
+  (b) nav2_v10a, softer local inflation (wider berth), running now on 10 people, seeds 2 and 1.
