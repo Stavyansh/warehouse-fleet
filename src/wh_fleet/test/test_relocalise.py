@@ -84,3 +84,30 @@ def test_global_search_finds_a_kidnapped_robot():
         assert math.hypot(pose[0] - truth[0], pose[1] - truth[1]) < 0.3
         assert angle_diff(pose[2], truth[2]) < math.radians(6)
         assert s > 0.9
+
+
+# v10: people close to the robot block much of the scan.
+PEOPLE_CLOSE = [(23.05 + 0.55 * math.cos(t), 8.78 + 0.55 * math.sin(t), 0.25)
+                for t in (0.3, 1.6, 2.6, 4.0)]
+
+
+def test_people_close_drop_score_but_not_score_seen():
+    b = fake_scan(TRUTH, blockers=PEOPLE_CLOSE)
+    assert M.score(TRUTH, b) < 0.5                 # the v8 lost check would fire
+    s = M.score_seen(TRUTH, b)
+    assert s is not None and s > 0.9
+
+
+def test_score_seen_low_when_pose_wrong():
+    for wrong in [(23.65, 3.88, math.radians(-55)),            # kidnapped across the partition
+                  (TRUTH[0] + 1.2, TRUTH[1] - 1.5, TRUTH[2] - math.pi),
+                  (8.0, 1.2, 0.0)]:                          # charger row
+        for blockers in ((), PEOPLE_CLOSE[:2]):
+            s = M.score_seen(wrong, fake_scan(TRUTH, blockers=blockers))
+            assert s is None or s < 0.5, (wrong, s)
+
+
+def test_score_seen_no_verdict_when_boxed_in():
+    ring = [(23.05 + 0.5 * math.cos(t), 8.78 + 0.5 * math.sin(t), 0.25)
+            for t in np.arange(0, 2 * math.pi, 0.45)]
+    assert M.score_seen(TRUTH, fake_scan(TRUTH, blockers=ring)) is None

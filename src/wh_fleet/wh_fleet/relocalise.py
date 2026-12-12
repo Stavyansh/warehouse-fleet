@@ -26,6 +26,8 @@ import yaml
 from scipy.ndimage import distance_transform_edt
 
 HIT_M = 0.25          # a beam end point this close to a mapped obstacle counts as a fit
+RAY_STEP_M = 0.05     # sampling step along a beam (score_seen)
+MIN_JUDGED = 20       # score_seen gives no verdict on fewer judged beams
 
 
 def read_pgm(path):
@@ -102,6 +104,37 @@ class MapMatcher:
         px, py = x + lx * c, y + lx * s                # lidar position
         ex, ey = r * np.cos(th + a), r * np.sin(th + a)
         return float(self._hits(px, py, ex, ey).mean())
+
+    def score_seen(self, pose, beams):
+        """Scan fit that ignores what is not on the map (v10).
+
+        A beam whose end point lies on a mapped obstacle fits. A beam that
+        passes through a mapped obstacle before its end point cannot be right
+        from this pose: a misfit. A beam that ends in free space short of the
+        next mapped obstacle hit something unmapped (a person, another robot):
+        it says nothing about the pose and is left out. Returns
+        fits / (fits + misfits), or None if fewer than MIN_JUDGED beams are
+        judged (the robot sees mostly unmapped things).
+        """
+        r, a, lx = beams
+        if len(r) == 0:
+            return None
+        x, y, th = pose
+        c, s = math.cos(th), math.sin(th)
+        px, py = x + lx * c, y + lx * s
+        ux, uy = np.cos(th + a), np.sin(th + a)
+        fit = self._hits(px, py, r * ux, r * uy)
+        # Samples along each beam, up to HIT_M short of its end point.
+        steps = np.arange(RAY_STEP_M, r.max(), RAY_STEP_M)
+        d = steps[None, :]
+        inside = d < (r[:, None] - HIT_M)
+        sx, sy = px + d * ux[:, None], py + d * uy[:, None]
+        through = ((self.clearance(sx, sy) < self.res) & inside).any(axis=1)
+        fit &= ~through
+        judged = int(fit.sum() + through.sum())
+        if judged < MIN_JUDGED:
+            return None
+        return float(fit.sum() / judged)
 
     def search(self, pose, beams, radius, step=0.2, yaw_step=math.radians(10),
                min_clear=0.3, tie=0.03):

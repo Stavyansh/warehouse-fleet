@@ -85,7 +85,7 @@ class Robot:
     """One AMR: its TF buffer, its Nav2 action client and the current RMF command."""
 
     def __init__(self, node, name, config, fleet_handle, log, matcher=None,
-                 battery=None, charger=None, monitor=False, report=None):
+                 battery=None, charger=None, monitor=False, report=None, seen_score=False):
         self.node, self.name, self.config, self.fleet = node, name, config, fleet_handle
         self.log, self.matcher = log, matcher
         self.battery = battery          # Battery, or None = not modelled (always full)
@@ -116,6 +116,9 @@ class Robot:
         self.check_lock = threading.Lock()
         self.last_score = None          # latest scan-to-map fit (periodic check)
         self.health = RobotHealth(name) if monitor else None
+        # v10: the monitor judges 'lost' on score_seen (ignores beams that hit
+        # unmapped things such as people) instead of the plain scan fit.
+        self.seen_score = seen_score
         self.report = report            # v8: publishes health reports for the dispatcher
         self.hold = False               # v8: lost, so no Nav2 goals until found again
         self.unclear = False            # v8: the last whole-map search was not clear
@@ -299,9 +302,15 @@ class Robot:
                 return
             score = self.matcher.score(pose, beams)
             if reason == 'periodic':
-                self.last_score = score
+                extra = {}
+                if self.seen_score:
+                    seen = self.matcher.score_seen(pose, beams)
+                    self.last_score = seen          # None: too few beams to judge
+                    extra['seen'] = None if seen is None else round(seen, 3)
+                else:
+                    self.last_score = score
                 self.log('loc', self.name, pose=[round(v, 3) for v in pose],
-                         score=round(score, 3))
+                         score=round(score, 3), **extra)
                 if score >= LOW_SCORE:
                     self.low_since = None
                     return
@@ -476,6 +485,7 @@ class FleetAdapter(Node):
         server_uri = self.declare_parameter('server_uri', '').value
         self.log_path = self.declare_parameter('event_log', '').value
         monitor = bool(self.declare_parameter('monitor', False).value)
+        seen_score = bool(self.declare_parameter('monitor_seen_score', False).value)
         self.log_lock = threading.Lock()
 
         fleet_config = rmf_easy.FleetConfiguration.from_config_files(config, nav_graph)
@@ -514,7 +524,7 @@ class FleetAdapter(Node):
                 battery = Battery(params, soc0[k] if k < len(soc0) else 1.0)
             self.robots.append(Robot(self, n, fleet_config.get_known_robot_configuration(n),
                                      self.fleet, self.log, self.matcher, battery,
-                                     VERTICES[charger][:2], monitor, report))
+                                     VERTICES[charger][:2], monitor, report, seen_score))
         self.get_logger().info(f'fleet wh_amr with {names}, failure monitor '
                                f'{"on" if monitor else "off"}')
         threading.Thread(target=self.update_loop, daemon=True).start()

@@ -36,6 +36,8 @@ def generate_launch_description():
         DeclareLaunchArgument('initial_soc', default_value=''),
         # v8: failure monitor in the adapter (stuck, lost, low battery)
         DeclareLaunchArgument('monitor', default_value='false'),
+        # v10: monitor judges 'lost' on the scan fit that ignores unmapped things
+        DeclareLaunchArgument('monitor_seen_score', default_value='false'),
         Node(package='rmf_traffic_ros2', executable='rmf_traffic_schedule',
              name='rmf_traffic_schedule_primary', output='screen', parameters=[sim]),
         Node(package='rmf_task_ros2', executable='rmf_task_dispatcher', output='screen',
@@ -52,5 +54,7 @@ def generate_launch_description():
                                'map': LaunchConfiguration('map'),
                                'initial_soc': LaunchConfiguration('initial_soc'),
                                'monitor': ParameterValue(LaunchConfiguration('monitor'),
-                                                         value_type=bool)}]),
+                                                         value_type=bool),
+                               'monitor_seen_score': ParameterValue(
+                                   LaunchConfiguration('monitor_seen_score'), value_type=bool)}]),
     ])
