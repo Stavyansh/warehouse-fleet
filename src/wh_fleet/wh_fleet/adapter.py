@@ -62,7 +62,7 @@ from rmf_adapter import Adapter
 from .battery import CHARGER_RADIUS_M, Battery, BatteryParams
 from .graph import VERTICES
 from .health import RobotHealth, escape_plan
-from .relocalise import MapMatcher, verdict
+from .relocalise import MapMatcher, lost_check, verdict
 
 LEVEL = 'L1'
 RETRIES = 3          # Nav2 attempts per RMF navigate command before giving up
@@ -85,7 +85,8 @@ class Robot:
     """One AMR: its TF buffer, its Nav2 action client and the current RMF command."""
 
     def __init__(self, node, name, config, fleet_handle, log, matcher=None,
-                 battery=None, charger=None, monitor=False, report=None, seen_score=False):
+                 battery=None, charger=None, monitor=False, report=None, seen_score=False,
+                 check_first=False):
         self.node, self.name, self.config, self.fleet = node, name, config, fleet_handle
         self.log, self.matcher = log, matcher
         self.battery = battery          # Battery, or None = not modelled (always full)
@@ -115,7 +116,8 @@ class Robot:
         self.last_reloc = -1e9
         self.check_lock = threading.Lock()
         self.last_score = None          # latest scan-to-map fit (periodic check)
-        self.health = RobotHealth(name) if monitor else None
+        self.health = RobotHealth(name, check_first) if monitor else None
+        self.health_lock = threading.Lock()     # step() and check_result() run on two threads
         # v10: the monitor judges 'lost' on score_seen (ignores beams that hit
         # unmapped things such as people) instead of the plain scan fit.
         self.seen_score = seen_score
@@ -388,7 +390,12 @@ class Robot:
             commanded = self.execution is not None
         soc = self.battery.soc if self.battery is not None else None
         flat = self.battery.flat if self.battery is not None else False
-        for kind, detail in self.health.step(now, pose, commanded, self.last_score, soc, flat):
+        with self.health_lock:
+            actions = self.health.step(now, pose, commanded, self.last_score, soc, flat)
+        self.handle_health(now, pose, actions)
+
+    def handle_health(self, now, pose, actions):
+        for kind, detail in actions:
             if kind in ('failed', 'recovered', 'freed'):
                 self.log(f'health_{kind}', self.name, reason=detail,
                          pose=[round(v, 3) for v in pose])
@@ -405,6 +412,8 @@ class Robot:
                 threading.Thread(target=self.escape, daemon=True).start()
             elif kind == 'global_search':
                 threading.Thread(target=self.global_search, daemon=True).start()
+            elif kind == 'lost_check':
+                threading.Thread(target=self.lost_check, daemon=True).start()
 
     def escape(self, want=0.35, resume=True, tag='escape', prefer=0):
         """Drive straight forwards or backwards, slowly, to get clear of a wall
@@ -436,6 +445,26 @@ class Robot:
         if resume and not self.hold:
             self.resume()
         return d
+
+    def lost_check(self):
+        """v10: the scan has fitted badly for a while. Lost, or just blocked?
+        Search the whole map (the robot keeps driving): lost only if a pose
+        clearly away from the estimate fits clearly better (relocalise.lost_check)."""
+        lost, pose = False, None
+        try:
+            with self.check_lock:
+                pose, beams = self.beams()
+                if pose is not None:
+                    lost, best, now_s, s = lost_check(self.matcher, pose, beams)
+                    self.log('lost_check', self.name, pose=[round(v, 3) for v in pose],
+                             best=[round(v, 3) for v in best] if best else None,
+                             score=round(now_s, 3), best_score=round(s, 3), lost=lost)
+        finally:
+            now = self.node.get_clock().now().nanoseconds * 1e-9
+            p = pose or self.pose() or (0.0, 0.0, 0.0)
+            with self.health_lock:
+                actions = self.health.check_result(now, p[0], p[1], lost)
+            self.handle_health(now, p, actions)
 
     def global_search(self):
         """Lost: stop, then search the whole map for the pose that fits the scan."""
@@ -486,6 +515,7 @@ class FleetAdapter(Node):
         self.log_path = self.declare_parameter('event_log', '').value
         monitor = bool(self.declare_parameter('monitor', False).value)
         seen_score = bool(self.declare_parameter('monitor_seen_score', False).value)
+        check_first = bool(self.declare_parameter('monitor_check_first', False).value)
         self.log_lock = threading.Lock()
 
         fleet_config = rmf_easy.FleetConfiguration.from_config_files(config, nav_graph)
@@ -524,7 +554,8 @@ class FleetAdapter(Node):
                 battery = Battery(params, soc0[k] if k < len(soc0) else 1.0)
             self.robots.append(Robot(self, n, fleet_config.get_known_robot_configuration(n),
                                      self.fleet, self.log, self.matcher, battery,
-                                     VERTICES[charger][:2], monitor, report, seen_score))
+                                     VERTICES[charger][:2], monitor, report, seen_score,
+                                     check_first))
         self.get_logger().info(f'fleet wh_amr with {names}, failure monitor '
                                f'{"on" if monitor else "off"}')
         threading.Thread(target=self.update_loop, daemon=True).start()

@@ -38,6 +38,8 @@ def generate_launch_description():
         DeclareLaunchArgument('monitor', default_value='false'),
         # v10: monitor judges 'lost' on the scan fit that ignores unmapped things
         DeclareLaunchArgument('monitor_seen_score', default_value='false'),
+        # v10: before 'lost', a whole-map check (lost, or just a blocked scan?)
+        DeclareLaunchArgument('monitor_check_first', default_value='false'),
         Node(package='rmf_traffic_ros2', executable='rmf_traffic_schedule',
              name='rmf_traffic_schedule_primary', output='screen', parameters=[sim]),
         Node(package='rmf_task_ros2', executable='rmf_task_dispatcher', output='screen',
@@ -56,5 +58,7 @@ def generate_launch_description():
                                'monitor': ParameterValue(LaunchConfiguration('monitor'),
                                                          value_type=bool),
                                'monitor_seen_score': ParameterValue(
-                                   LaunchConfiguration('monitor_seen_score'), value_type=bool)}]),
+                                   LaunchConfiguration('monitor_seen_score'), value_type=bool),
+                               'monitor_check_first': ParameterValue(
+                                   LaunchConfiguration('monitor_check_first'), value_type=bool)}]),
     ])

@@ -111,3 +111,19 @@ def test_score_seen_no_verdict_when_boxed_in():
     ring = [(23.05 + 0.5 * math.cos(t), 8.78 + 0.5 * math.sin(t), 0.25)
             for t in np.arange(0, 2 * math.pi, 0.45)]
     assert M.score_seen(TRUTH, fake_scan(TRUTH, blockers=ring)) is None
+
+
+def test_lost_check_blocked_scan_is_not_lost():
+    from wh_fleet.relocalise import lost_check
+    b = fake_scan(TRUTH, blockers=PEOPLE_CLOSE)
+    lost, *_ = lost_check(M, TRUTH, b)
+    assert not lost
+
+
+def test_lost_check_finds_kidnap_even_with_people_close():
+    from wh_fleet.relocalise import lost_check
+    b = fake_scan(TRUTH, blockers=PEOPLE_CLOSE[:2])
+    for wrong in [(23.65, 3.88, math.radians(-55)), (TRUTH[0] + 1.5, TRUTH[1], TRUTH[2]),
+                  (8.0, 13.5, 0.0)]:
+        lost, best, *_ = lost_check(M, wrong, b)
+        assert lost, wrong

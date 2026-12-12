@@ -121,3 +121,39 @@ def test_nudge_keeps_its_direction_while_there_is_room():
     # the preferred way is blocked: turn round
     d, _ = escape_plan(*scan_with_walls(front=0.6, back=5.0), want=0.5, prefer=1)
     assert d == -1
+
+
+# v10: check_first - a whole-map check decides between lost and a blocked scan.
+from wh_fleet.health import QUIET_S  # noqa: E402
+
+
+def test_check_first_asks_once_and_waits_for_the_answer():
+    h = RobotHealth('r', check_first=True)
+    ev = run(h, 0, 30, score=0.3, commanded=False)
+    assert ev == [(LOST_S, 'lost_check', None)]       # asked once, no failure yet
+    assert not h.failed
+
+
+def test_check_first_blocked_scan_is_not_lost_and_rests():
+    h = RobotHealth('r', check_first=True)
+    run(h, 0, 12, score=0.3, commanded=False)
+    assert h.check_result(12.0, 5.0, 5.0, lost=False) == []
+    assert not h.failed and h.dismissed == 1
+    ev = run(h, 12, 12 + int(QUIET_S), score=0.3, commanded=False)
+    assert ev == []                                    # quiet after a dismissed check
+    ev = run(h, 12 + int(QUIET_S), 12 + int(QUIET_S) + 2, score=0.3, commanded=False)
+    assert ev and ev[0][1] == 'lost_check'             # still bad later: ask again
+
+
+def test_check_first_lost_when_the_search_says_so():
+    h = RobotHealth('r', check_first=True)
+    run(h, 0, 12, score=0.3, commanded=False)
+    ev = h.check_result(12.0, 5.0, 5.0, lost=True)
+    assert ev == [('failed', 'lost'), ('global_search', None)]
+    assert h.failed
+
+
+def test_without_check_first_nothing_changes():
+    h = RobotHealth('r')
+    ev = run(h, 0, 12, score=0.3, commanded=False)
+    assert (LOST_S, 'failed', 'lost') in ev

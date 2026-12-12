@@ -20,6 +20,12 @@ Three failures, three detectors:
     battery  below CRITICAL_SOC (or flat): reported failed, so its order goes
              to another robot while it can still reach its charger.
 
+v10 option (check_first): a bad fit for LOST_S first asks the adapter for a
+whole-map search ('lost_check'). Only if some pose clearly away from the
+estimate fits clearly better is the robot reported lost; otherwise the scan
+was blocked (people, other robots), the timer restarts and the check rests
+for QUIET_S. Being blocked lowers the fit everywhere, being lost does not.
+
 A failed robot is reported recovered when it moves again (stuck), when the
 scan has fitted well for GOOD_S after a clear whole-map match (lost), or
 once charged to OK_SOC (battery).
@@ -38,13 +44,18 @@ LOST_S = 10.0
 GOOD_SCORE = 0.75
 GOOD_S = 5.0
 RESEARCH_S = 15.0    # while lost, search the whole map again this often
+QUIET_S = 20.0       # v10: after a check found the robot not lost, wait this long
 CRITICAL_SOC = 0.10
 OK_SOC = 0.30
 
 
 class RobotHealth:
-    def __init__(self, name):
+    def __init__(self, name, check_first=False):
         self.name = name
+        self.check_first = check_first   # v10: whole-map check before 'lost'
+        self.checking = False            # a lost_check is out
+        self.quiet_until = -1e9
+        self.dismissed = 0               # bad fits a check put down to a blocked scan
         self.state = 'ok'           # ok | freeing | stuck | lost | battery | flat
         self.since = None           # when the current state began
         self.anchor = None          # (x, y) when it began: has the robot moved since?
@@ -53,6 +64,19 @@ class RobotHealth:
         self.good_since = None      # scan fit at or above GOOD_SCORE since
         self.last_action = -1e9
         self.confirmed = False      # lost: a whole-map search gave one clear answer
+
+    def check_result(self, t, x, y, lost):
+        """v10: the adapter's answer to 'lost_check'. Returns actions."""
+        self.checking = False
+        if self.state != 'ok':
+            return []
+        if lost:
+            self.last_action = t
+            return self._fail(t, 'lost', x, y) + [('global_search', None)]
+        self.dismissed += 1
+        self.low_since = None
+        self.quiet_until = t + QUIET_S
+        return []
 
     def confirm(self):
         """The adapter's whole-map search found one clear pose (and seeded it)."""
@@ -85,8 +109,12 @@ class RobotHealth:
 
         if st == 'ok':
             if self.low_since is not None and t - self.low_since >= LOST_S:
-                self.last_action = t
-                return self._fail(t, 'lost', x, y) + [('global_search', None)]
+                if not self.check_first:
+                    self.last_action = t
+                    return self._fail(t, 'lost', x, y) + [('global_search', None)]
+                if not self.checking and t >= self.quiet_until:
+                    self.checking = True
+                    return [('lost_check', None)]
             if commanded and self._stalled(t):
                 self._enter('freeing', t, x, y)
                 self.last_action = t

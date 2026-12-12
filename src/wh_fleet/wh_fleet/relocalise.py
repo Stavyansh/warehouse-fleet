@@ -28,6 +28,7 @@ from scipy.ndimage import distance_transform_edt
 HIT_M = 0.25          # a beam end point this close to a mapped obstacle counts as a fit
 RAY_STEP_M = 0.05     # sampling step along a beam (score_seen)
 MIN_JUDGED = 20       # score_seen gives no verdict on fewer judged beams
+CLEAR_AFTER_M = 0.2   # score_seen: after touching a wall, a beam this far from any wall crossed it
 
 
 def read_pgm(path):
@@ -105,7 +106,7 @@ class MapMatcher:
         ex, ey = r * np.cos(th + a), r * np.sin(th + a)
         return float(self._hits(px, py, ex, ey).mean())
 
-    def score_seen(self, pose, beams):
+    def score_seen(self, pose, beams, clear_after=CLEAR_AFTER_M):
         """Scan fit that ignores what is not on the map (v10).
 
         A beam whose end point lies on a mapped obstacle fits. A beam that
@@ -129,7 +130,12 @@ class MapMatcher:
         d = steps[None, :]
         inside = d < (r[:, None] - HIT_M)
         sx, sy = px + d * ux[:, None], py + d * uy[:, None]
-        through = ((self.clearance(sx, sy) < self.res) & inside).any(axis=1)
+        # Crossed a wall: touched a mapped obstacle, then got `clear_after` away
+        # from every obstacle, still short of the end point. A beam that only
+        # skims along a rack face stays close to it and does not count.
+        clear = self.clearance(sx, sy)
+        touched = np.maximum.accumulate((clear < self.res) & inside, axis=1)
+        through = (touched & (clear >= clear_after) & inside).any(axis=1)
         fit &= ~through
         judged = int(fit.sum() + through.sum())
         if judged < MIN_JUDGED:
@@ -256,3 +262,23 @@ def verdict(matcher, pose, beams, radii=(3.0,), gain=0.25, floor=0.6, wide_margi
         if lost:
             return True, best, now, s, radius
     return False, first[0], now, first[1], radii[0]
+
+
+def lost_check(matcher, pose, beams, min_range=0.7, gain=0.25, floor=0.6):
+    """v10 monitor check: lost, or is the scan just blocked? (lost?, best, now, best score)
+
+    Whole-map search with beams of at least `min_range` m (people or robots
+    right next to the robot give short beams that, seen from some nearby
+    pose, can line up with a rack face). Lost only if a pose 0.5 m or 20 deg
+    away from `pose` fits better by `gain` and to at least `floor`. A blocked
+    scan fits badly everywhere, so no other pose wins by that much.
+    """
+    r, a, lx = beams
+    keep = r >= min_range
+    b = (r[keep], a[keep], lx)
+    now = matcher.score(pose, b)
+    best, s, _ = matcher.global_search(b)
+    far = best is not None and (math.hypot(best[0] - pose[0], best[1] - pose[1]) > 0.5
+                                or angle_diff(best[2], pose[2]) > math.radians(20))
+    return bool(far and s >= now + gain and s >= floor), best, now, s
+
