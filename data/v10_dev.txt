@@ -42,3 +42,15 @@ Dev notes (2026-12-12, simulated, dev_v7 seeds 1-3, one run each; 0 people = the
 - Candidates: (a) a monitor scan-fit score that ignores beams ending short of the mapped wall
   (something unmapped in front) and only counts beams that pass through mapped walls as misfits;
   (b) nav2_v10a, softer local inflation (wider berth), running now on 10 people, seeds 2 and 1.
+
+Candidate runs (2026-12-12, simulated, one run each):
+- nav2_v10a (local inflation cost scaling 4.0 -> 2.5), 10 people, vs nav2_v7:
+    seed 1: orders 20/20 vs 18/20; person contacts 18 vs 35; person near misses 100 vs 212;
+            robot-robot contacts 2 vs 2; real lost episodes 0 vs 2.
+    seed 2: orders 10/13 vs 6/13; person contacts 9 vs 27; person near misses 69 vs 127;
+            robot-robot contacts 16 vs 9; real lost episodes 13 vs 5.
+  Not run yet: seed 3, and 0 people (does it cost the robot-only fleet anything?).
+- Monitor scan fit that ignores unmapped things (SEEN=1, score_seen), 5 people, seed 3, vs old score:
+    orders 18/20 vs 8/20; lost alarms 1 (false) vs 13 (10 false); real lost episodes 0 vs 5.
+  At start poses score_seen reads 0.81-0.87 (old score 0.95-0.98): beams grazing rack edges are
+  counted as through-wall. Not yet re-checked against kidnaps (dev_v8 seeds) - must be before use.
