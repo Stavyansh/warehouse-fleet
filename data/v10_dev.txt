@@ -54,3 +54,13 @@ Candidate runs (2026-12-12, simulated, one run each):
     orders 18/20 vs 8/20; lost alarms 1 (false) vs 13 (10 false); real lost episodes 0 vs 5.
   At start poses score_seen reads 0.81-0.87 (old score 0.95-0.98): beams grazing rack edges are
   counted as through-wall. Not yet re-checked against kidnaps (dev_v8 seeds) - must be before use.
+
+
+== Freeze (2026-12-12 20:45) ==
+Frozen v10 = nav2_v10a.yaml (local costmap cost_scaling_factor 2.5: wider berth) + monitor
+check-first (CHECK=1: whole-map check before 'lost'), on top of the v9 setup (LOC=1,
+fleet_v7, MONITOR=1, POLICY=mine). Dev comparison: data/v10_dev_candidate.txt,
+docs/img/v10_dev_candidate.png. Kidnap safety (dev_v8 s1-3, no people): kidnaps caught
+after 94/16/15 s (check off: 71/443/11 s); 0 false alarms in 3 runs (off: 1).
+Costs seen on dev: with 0 people 49 vs 52 orders, 36.1 vs 37.9 orders/h; more robot-robot
+contacts at 0 and 5 people (one bad run each). Held-out: final_v10_s501..505.
