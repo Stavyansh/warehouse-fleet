@@ -8,6 +8,8 @@
 #      POLICY=mine (orders mode: my dispatcher instead of RMF's bidding, v7).
 #      GRAPH=v10q uses nav_graph_v10q.yaml (adapter) and the same variant in the
 #      dispatcher (WH_GRAPH), v10. Default: nav_graph.yaml (v1).
+#      SEEN=1 makes the monitor judge 'lost' on the scan fit that ignores
+#      beams hitting unmapped things (v10). Needs MONITOR=1.
 #      PEOPLE=<n> adds n people walking in the rack area (v10; seed = the
 #      scenario's seed, or PEOPLE_SEED). Default 0.
 #      MONITOR=1 turns on the failure monitor (adapter) and order reassignment (harness), v8.
@@ -59,6 +61,7 @@ run_rep() {   # one run; returns 3 if the harness heard nothing from the robots
     SOC=$(python3 -c "import yaml,sys; print(','.join(str(v) for v in (yaml.safe_load(open(sys.argv[1])) or {}).get('initial_soc', [])))" "$SCEN")
     [ -n "$SOC" ] && EXTRA+=("initial_soc:=$SOC")
     [ "${MONITOR:-0}" = 1 ] && EXTRA+=("monitor:=true")
+    [ "${SEEN:-0}" = 1 ] && EXTRA+=("monitor_seen_score:=true")
     [ -n "${GRAPH:-}" ] && [ "$GRAPH" != v1 ] && EXTRA+=("nav_graph:=nav_graph_${GRAPH}.yaml")
     # Ready once the adapter has added every robot. It can die at start if it
     # starts before RMF's traffic schedule is reachable; then restart RMF only.
